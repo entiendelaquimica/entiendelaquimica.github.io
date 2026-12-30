@@ -46,7 +46,7 @@
 
   /* ---------- datos ---------- */
   async function cargar(){
-    var t = ["alumnos","alumnos_privado","perfiles","clases","tareas","errores","simulacros","cancelaciones","registro_eliminaciones"];
+    var t = ["alumnos","alumnos_privado","perfiles","clases","tareas","errores","simulacros","cancelaciones","registro_eliminaciones","pagos"];
     var r = await Promise.all(t.map(function(n){ return sb.from(n).select("*"); }).concat([sb.from("ajustes").select("*")]));
     D = {};
     t.forEach(function(n, i){ D[n] = r[i].data || []; });
@@ -332,7 +332,7 @@
       var cabecera = '<span class="name">' + esc(a.nombre) + '</span><span class="estado-badge' + (a.estado === "Activo" && !bloqueado(a) ? " activo" : "") + '">' +
         (bloqueado(a) ? "Terminado (" + esc(MOTIVOS[a.cierre_motivo]) + ")" : esc(a.estado)) + '</span>';
       var eliminar = '<div class="delete-panel' + (abiertoId === id ? "" : " hidden") + '" data-panel-eliminar="' + id + '"><h4>Eliminar los datos de ' + esc(a.nombre) + '</h4>' +
-        '<p><b>No tiene deshacer.</b> Se borran su cuenta, sus clases, tareas con sus archivos, errores, simulacros, notas y el contacto de la familia. Solo queda la fecha, el alias y el motivo.</p>' +
+        '<p><b>No tiene deshacer.</b> Se borran su cuenta, sus clases, tareas con sus archivos, errores, simulacros, notas y el contacto de la familia. Solo queda la fecha, el alias y el motivo, y sus cobros, que se guardan para Hacienda.</p>' +
         '<fieldset><legend>Motivo</legend><div class="radio-row">' + Object.keys(MOTIVOS).map(function(m){
           return '<label class="radio"><input type="radio" name="mot-' + id + '" value="' + m + '"' + (a.cierre_motivo === m ? " checked" : "") + '> ' + MOTIVOS[m] + '</label>'; }).join("") + '</div></fieldset>' +
         '<div class="field"><label for="alias-' + id + '">Para confirmar, escribe «' + esc(a.nombre) + '»</label><input type="text" id="alias-' + id + '" autocomplete="off"></div>' +
@@ -358,11 +358,33 @@
             '<input type="text" data-sim="' + s.id + '" data-sc="nota" value="' + esc(s.nota || "") + '" placeholder="Nota" style="width:80px" aria-label="Nota de ' + esc(s.nombre) + '">' +
             '<input type="text" data-sim="' + s.id + '" data-sc="error" value="' + esc(s.error || "") + '" placeholder="Error que más se repite" style="flex:1 1 200px" aria-label="Error de ' + esc(s.nombre) + '"></div>';
         }).join("") + '</div>' +
+        cobrosHtml(a) +
         '<div class="danger-zone"><div class="danger-actions">' +
           '<button class="btn btn-plain" type="button" data-accion="baja" data-id="' + id + '">Dar de baja</button>' +
           '<button class="btn btn-plain" type="button" data-accion="fin" data-id="' + id + '">Fin de programa</button>' +
           '<button class="btn btn-danger-outline" type="button" data-accion="abrir-eliminar" data-id="' + id + '">Eliminar sus datos</button></div>' + eliminar + '</div></li>';
     }).join("") : '<li><span class="meta">Todavía no hay alumnos.</span></li>';
+  }
+  function euros(n){ return Number(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
+  function cobrosHtml(a){
+    var lista = por(D.pagos, "alumno_id", a.id).sort(function(x, y){ return x.fecha < y.fecha ? -1 : 1; });
+    var cobrado = lista.filter(function(p){ return p.estado === "Pagado"; }).reduce(function(s, p){ return s + Number(p.importe); }, 0);
+    var pendiente = lista.filter(function(p){ return p.estado === "Pendiente"; }).reduce(function(s, p){ return s + Number(p.importe); }, 0);
+    var hoy = new Date().toISOString().slice(0, 10);
+    return '<div style="margin-top:14px"><span class="field-label">Cobros</span>' +
+      '<span class="meta">Cobrado: <b>' + euros(cobrado) + '</b>' + (pendiente ? ', pendiente: <b style="color:var(--red)">' + euros(pendiente) + '</b>' : '') + '.</span>' +
+      (lista.length ? '<ul class="cancel-history">' + lista.map(function(p){
+        return '<li>' + esc(fmtDia(new Date(p.fecha + "T12:00"))) + ': ' + esc(p.concepto) + ', ' + euros(p.importe) + ' por ' + esc(p.metodo) + '. ' +
+          (p.estado === "Pagado" ? '<b style="color:var(--green)">Pagado</b>' : '<b style="color:var(--red)">Pendiente</b> <button class="link-btn" type="button" data-accion="cobrado" data-pago="' + p.id + '" data-id="' + a.id + '">Marcar como pagado</button>') + '</li>';
+      }).join("") + '</ul>' : '') +
+      '<div class="sim-edit" data-nuevo-pago="' + a.id + '">' +
+        '<input type="text" class="pg-concepto" placeholder="Concepto" value="Programa de 10 clases" style="flex:1 1 180px" aria-label="Concepto del cobro">' +
+        '<input type="text" class="pg-importe" inputmode="decimal" placeholder="Importe" style="width:90px" aria-label="Importe en euros">' +
+        '<input type="date" class="pg-fecha" value="' + hoy + '" aria-label="Fecha del cobro">' +
+        '<select class="pg-metodo" aria-label="Método"><option>Bizum</option><option>Transferencia</option></select>' +
+        '<select class="pg-estado" aria-label="Estado"><option>Pagado</option><option>Pendiente</option></select>' +
+        '<button class="btn btn-plain" type="button" data-accion="nuevo-pago" data-id="' + a.id + '" style="min-height:40px;padding:8px 14px">Apuntar</button>' +
+      '</div><p class="hint">Los cobros se guardan aunque elimines los datos del alumno: hacen falta para Hacienda.</p></div>';
   }
   function pintarRegistro(){
     $("#registro").innerHTML = D.registro_eliminaciones.length ? D.registro_eliminaciones.slice().reverse().map(function(r){
@@ -407,6 +429,22 @@
     var panel = document.querySelector('[data-panel-eliminar="' + id + '"]');
     if(acc === "abrir-eliminar"){ panel.classList.toggle("hidden"); return; }
     if(acc === "cerrar-eliminar"){ panel.classList.add("hidden"); return avisoLista("Cancelado. No se ha borrado nada.", true); }
+    if(acc === "nuevo-pago" || acc === "cobrado"){
+      var rp;
+      if(acc === "cobrado"){ rp = await sb.from("pagos").update({ estado: "Pagado" }).eq("id", b.getAttribute("data-pago")); }
+      else {
+        var caja = document.querySelector('[data-nuevo-pago="' + id + '"]');
+        var imp = caja.querySelector(".pg-importe").value.trim().replace(",", ".");
+        var con = caja.querySelector(".pg-concepto").value.trim();
+        if(!con || !/^\d+(\.\d{1,2})?$/.test(imp)) return avisoLista("Escribe el concepto y el importe, por ejemplo 290 o 35,50.", false);
+        rp = await sb.from("pagos").insert({ alumno_id: id, alias: a.nombre, concepto: con, importe: Number(imp),
+          fecha: caja.querySelector(".pg-fecha").value || new Date().toISOString().slice(0, 10),
+          metodo: caja.querySelector(".pg-metodo").value, estado: caja.querySelector(".pg-estado").value });
+      }
+      if(rp.error) return avisoLista(textoError(rp.error), false);
+      avisoLista(acc === "cobrado" ? "Cobro marcado como pagado." : "Cobro apuntado para " + a.nombre + ".", true);
+      return cargar();
+    }
     b.disabled = true;
     try {
       if(acc === "invitar"){ await admin("invitar", id); avisoLista("Invitación enviada a " + a.email + ".", true); }

@@ -22,7 +22,7 @@
       $("#clave-titulo").textContent = tipo === "recovery" ? "Pon una contraseña nueva" : "Crea tu contraseña";
       $("#clave-intro").textContent = tipo === "recovery"
         ? "Después entrarás con tu correo y esta contraseña nueva."
-        : "Es la que usarás a partir de ahora para entrar con tu correo. Tu familia puede usar la misma cuenta para ver tu aula.";
+        : "Es la que usarás a partir de ahora para entrar con tu correo.";
       vista("vista-clave");
       $("#clave-nueva").focus();
       return;
