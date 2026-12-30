@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Panel del aula, Entiende la Química</title>
+<link rel="stylesheet" href="/aula/aula.css">
+</head>
+<body>
+<header>
+  <div class="wrap header-in">
+    <img class="brand-logo" src="/aula/logo.png" alt="Entiende la Química">
+    <button type="button" class="btn btn-plain hidden" id="salir" style="margin-left:auto;min-height:40px;padding:8px 14px">Salir</button>
+  </div>
+</header>
+<main>
+  <p class="wrap cargando" id="cargando">Cargando…</p>
+
+  <section class="band hidden" id="vista-entrar">
+    <div class="wrap">
+      <div class="rule" aria-hidden="true"></div>
+      <h1>Panel del profesor</h1>
+      <form id="form-entrar" novalidate>
+        <div class="field"><label for="entrar-email">Correo</label><input type="email" id="entrar-email" autocomplete="email"></div>
+        <div class="field"><label for="entrar-clave">Contraseña</label><input type="password" id="entrar-clave" autocomplete="current-password"></div>
+        <button class="btn btn-navy btn-wide" type="submit">Entrar</button>
+        <p class="msg hidden" id="entrar-msg" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="band hidden" id="vista-noprof">
+    <div class="wrap"><h1>Esta cuenta no es de profesor</h1><p class="lede">Si eres alumno, tu aula está en <a href="/aula/">entiendelaquimica.es/aula</a>.</p></div>
+  </section>
+
+  <div id="vista-panel" class="hidden">
+    <section class="band" id="sec-corregir">
+      <div class="wrap">
+        <div class="rule" aria-hidden="true"></div>
+        <h1>Tareas por corregir</h1>
+        <p class="lede">Las fotos y PDF que suben tus alumnos. Escribe el comentario y pulsa «Corregida»: lo verán en su aula.</p>
+        <div class="correction-list" id="corregir"></div>
+      </div>
+    </section>
+
+    <section class="band alt" id="sec-registrar">
+      <div class="wrap">
+        <h2>Después de cada clase, un minuto</h2>
+        <p class="lede">Al guardar, su aula se actualiza sola: clase hecha, tarea nueva, errores y próxima fecha.</p>
+        <form id="form-clase" novalidate>
+          <div class="field"><label for="clase-alumno">Alumno</label><select id="clase-alumno"></select><p class="hint" id="clase-contexto"></p></div>
+          <div class="field"><label for="clase-visto">Qué vimos</label><textarea id="clase-visto" placeholder="Ej.: pilas y electrólisis. El ánodo ya no se confunde"></textarea></div>
+          <div class="field"><p class="field-label">Sus errores en rojo</p><p class="hint" style="margin:0 0 4px">Marca «Ya lo domina» para pasarlo a verde. El día del libro es opcional.</p><div class="err-edit-list" id="clase-errores"></div></div>
+          <div class="field"><p class="field-label">Errores de hoy</p><div id="clase-nuevos"></div><button class="link-btn" type="button" id="clase-otro">Añadir otro error</button></div>
+          <div class="field"><label for="clase-tarea">Tarea para la próxima clase</label><textarea id="clase-tarea" placeholder="Ej.: ejercicios 2, 4 y 6 de redox, con los pasos escritos"></textarea></div>
+          <div class="field"><label for="clase-proxima">Próxima clase</label><input type="datetime-local" id="clase-proxima"></div>
+          <button class="btn btn-navy btn-wide" type="submit" id="clase-guardar">Guardar y generar el resumen</button>
+          <p class="msg hidden" id="clase-msg" role="status"></p>
+        </form>
+        <div class="summary-box hidden" id="resumen-caja">
+          <h2>Resumen para la familia</h2>
+          <p class="lede" style="margin-bottom:14px">Revísalo, cópialo y pégalo donde hables con la familia.</p>
+          <textarea id="resumen" readonly aria-label="Resumen para la familia"></textarea>
+          <div class="summary-actions"><button class="btn btn-red" type="button" id="resumen-copiar">Copiar resumen</button><span class="hint" id="resumen-nota" style="margin:0"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="sec-editar">
+      <div class="wrap">
+        <h2>Editar, cancelar o añadir clases</h2>
+        <p class="lede">Para el alumno elegido arriba: <b id="editar-nombre"></b>.</p>
+        <form id="form-editar" novalidate>
+          <div class="field"><label for="editar-clase">Clase ya guardada</label><select id="editar-clase"></select></div>
+          <div class="field"><label for="editar-visto">Qué vimos</label><textarea id="editar-visto"></textarea></div>
+          <button class="btn btn-plain" type="submit">Guardar los cambios</button>
+          <p class="msg hidden" id="editar-msg" role="status"></p>
+        </form>
+
+        <h3>La próxima clase</h3>
+        <p class="hint" id="cancelar-info" style="margin:0 0 12px"></p>
+        <form id="form-cancelar" novalidate>
+          <div class="field"><label for="cancelar-motivo">Motivo (opcional)</label><input type="text" id="cancelar-motivo" autocomplete="off" placeholder="Ej.: enfermedad, examen en el instituto"></div>
+          <div class="field"><label for="cancelar-fecha">Nueva fecha (opcional)</label><input type="datetime-local" id="cancelar-fecha"></div>
+          <div class="danger-actions">
+            <button class="btn btn-red" type="submit">Cancelar esta clase</button>
+            <button class="btn btn-plain" type="button" id="cuenta-dada">No vino o avisó tarde: cuenta como dada</button>
+          </div>
+          <p class="hint">«Cancelar» no gasta clase: si avisa con 24 horas, la cancelas tú o es la recuperación por enfermedad. «Cuenta como dada» gasta la clase y su tarea pasa a la siguiente.</p>
+          <p class="msg hidden" id="cancelar-msg" role="status"></p>
+        </form>
+        <form id="form-fecha" novalidate style="margin-top:24px">
+          <div class="field"><label for="fecha-nueva">Cambiar la fecha de la próxima clase</label><input type="datetime-local" id="fecha-nueva"></div>
+          <button class="btn btn-plain" type="submit">Guardar la fecha</button>
+          <p class="msg hidden" id="fecha-msg" role="status"></p>
+        </form>
+
+        <h3>Añadir una clase extra</h3>
+        <form id="form-extra" novalidate>
+          <div class="field"><label for="extra-tema">Qué se verá</label><input type="text" id="extra-tema" autocomplete="off" placeholder="Ej.: repaso de redox antes del examen"></div>
+          <button class="btn btn-plain" type="submit">Añadir la clase</button>
+          <p class="msg hidden" id="extra-msg" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="band alt" id="sec-material">
+      <div class="wrap">
+        <h2>Material del aula</h2>
+        <p class="lede">Los exámenes PAU ya están enlazados por comunidad. Te quedan el libro (súbelo como archivo privado, nunca la página de compra) y la carpeta de fichas de cada alumno.</p>
+        <form id="form-libro" novalidate>
+          <div class="field"><label for="libro-url">Enlace privado del libro, común para todos</label><input type="url" id="libro-url" placeholder="https://..." autocomplete="off"></div>
+          <button class="btn btn-plain" type="submit">Guardar el enlace del libro</button>
+          <p class="msg hidden" id="libro-msg" role="status"></p>
+        </form>
+        <form id="form-fichas" novalidate style="margin-top:26px">
+          <div class="field"><label for="fichas-alumno">Carpeta de fichas de</label><select id="fichas-alumno"></select></div>
+          <div class="field"><label for="fichas-url">Enlace a su carpeta</label><input type="url" id="fichas-url" placeholder="https://..." autocomplete="off"><p class="hint">Solo la verá ese alumno.</p></div>
+          <button class="btn btn-plain" type="submit">Guardar el enlace de su carpeta</button>
+          <p class="msg hidden" id="fichas-msg" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="band" id="sec-alta">
+      <div class="wrap">
+        <h2>Dar de alta a un alumno</h2>
+        <p class="lede">Si lo das de alta como Activo, le llega al momento una invitación por correo para crear su contraseña. Tú nunca la verás.</p>
+        <form id="form-alta" novalidate>
+          <div class="field"><label for="alta-nombre">Nombre</label><input type="text" id="alta-nombre" autocomplete="off" placeholder="Ej.: Lucía"></div>
+          <div class="field"><label for="alta-email">Correo del alumno</label><input type="email" id="alta-email" autocomplete="off"><p class="hint">Con este correo entrará él, y su familia si quiere.</p></div>
+          <div class="field"><label for="alta-estado">Estado</label><select id="alta-estado"><option>Interesado</option><option>Activo</option></select><p class="hint">Solo entra quien está Activo. Pásalo a Activo cuando pague.</p></div>
+          <div class="field"><label for="alta-curso">Curso</label><select id="alta-curso"><option>2º Bachillerato</option><option>1º Bachillerato</option><option>1º de carrera</option><option>Otro</option></select></div>
+          <div class="field"><label for="alta-comunidad">Comunidad autónoma</label><select id="alta-comunidad"></select></div>
+          <fieldset><legend>¿Solo o en pareja?</legend><div class="radio-row">
+            <label class="radio"><input type="radio" name="alta-modo" value="solo" checked> Solo</label>
+            <label class="radio"><input type="radio" name="alta-modo" value="pareja"> En pareja</label></div></fieldset>
+          <div class="field hidden" id="alta-pareja-campo"><label for="alta-pareja">Nombre de la pareja</label><input type="text" id="alta-pareja" autocomplete="off"></div>
+          <div class="field"><label for="alta-familia">Contacto de la familia</label><input type="text" id="alta-familia" autocomplete="off" placeholder="Ej.: madre de Lucía, 600 000 000"><p class="hint">Un solo contacto. Solo lo ves tú.</p></div>
+          <div class="nota-row">
+            <div class="field"><label for="alta-partida">Nota de partida (opcional)</label><input type="text" id="alta-partida" inputmode="decimal" placeholder="Ej.: 4,5"></div>
+            <div class="field"><label for="alta-objetivo">Nota objetivo (opcional)</label><input type="text" id="alta-objetivo" inputmode="decimal" placeholder="Ej.: 8"></div>
+          </div>
+          <div class="field"><label for="alta-meet">Enlace de Meet</label><input type="url" id="alta-meet" placeholder="https://meet.google.com/..." autocomplete="off"></div>
+          <div class="field"><label for="alta-primera">Primera clase</label><input type="datetime-local" id="alta-primera"></div>
+          <button class="btn btn-navy" type="submit" id="alta-btn">Dar de alta</button>
+          <p class="msg hidden" id="alta-msg" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="band alt" id="sec-alumnos">
+      <div class="wrap">
+        <h2>Alumnos</h2>
+        <p class="lede">En pausa o Terminado deja de poder entrar al momento. Dar de baja cierra el acceso y bloquea sus datos; eliminar los borra del aula y es definitivo. Los justificantes de pago se guardan fuera del aula.</p>
+        <p class="msg hidden" id="lista-msg" role="status" tabindex="-1"></p>
+        <ul class="student-list" id="lista"></ul>
+        <h3>Registro de eliminaciones</h3>
+        <p class="lede">Solo queda la fecha, el alias y el motivo.</p>
+        <ul class="deletion-log" id="registro"></ul>
+      </div>
+    </section>
+  </div>
+</main>
+<footer><div class="wrap">Panel privado del aula.</div></footer>
+<script src="/aula/supabase.js"></script>
+<script src="/aula/comun.js"></script>
+<script src="/aula/panel/panel.js"></script>
+</body>
+</html>

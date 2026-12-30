@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Aula virtual, Entiende la Química</title>
+<link rel="stylesheet" href="/aula/aula.css">
+</head>
+<body>
+<header>
+  <div class="wrap header-in">
+    <a href="/"><img class="brand-logo" src="/aula/logo.png" alt="Entiende la Química"></a>
+  </div>
+</header>
+
+<main>
+  <p class="wrap cargando" id="cargando">Cargando tu aula…</p>
+
+  <!-- Entrar -->
+  <section class="band hidden" id="vista-entrar">
+    <div class="wrap">
+      <div class="rule" aria-hidden="true"></div>
+      <h1>Accede a tu aula</h1>
+      <p class="lede">Entra con tu correo y tu contraseña.</p>
+      <form id="form-entrar" novalidate>
+        <div class="field">
+          <label for="entrar-email">Tu correo</label>
+          <input type="email" id="entrar-email" autocomplete="email" inputmode="email" placeholder="nombre@correo.es">
+        </div>
+        <div class="field">
+          <label for="entrar-clave">Tu contraseña</label>
+          <input type="password" id="entrar-clave" autocomplete="current-password">
+        </div>
+        <button class="btn btn-navy btn-wide" type="submit" id="entrar-btn">Entrar</button>
+        <p class="msg hidden" id="entrar-msg" role="alert"></p>
+        <p><button class="link-btn" type="button" id="olvido-abrir">He olvidado mi contraseña</button></p>
+      </form>
+      <form id="form-olvido" class="hidden" novalidate>
+        <div class="field">
+          <label for="olvido-email">Correo para recuperar tu contraseña</label>
+          <input type="email" id="olvido-email" autocomplete="email" inputmode="email" placeholder="nombre@correo.es">
+          <p class="hint">Te llegará un enlace para poner una contraseña nueva.</p>
+        </div>
+        <button class="btn btn-navy btn-wide" type="submit">Enviarme el enlace</button>
+        <p class="msg hidden" id="olvido-msg" role="status"></p>
+      </form>
+      <div class="first-time">
+        <p>¿Primera vez? Abre el enlace de la invitación que te ha llegado por correo y crea tu contraseña.</p>
+        <p class="hint">Si no la encuentras, mira en spam o escríbeme por Instagram a @entiendelaquimica.</p>
+      </div>
+      <p class="note">Cada alumno ve solo lo suyo. Tu familia puede entrar contigo, con tu misma cuenta.</p>
+    </div>
+  </section>
+
+  <!-- Crear o cambiar la contraseña desde la invitación o la recuperación -->
+  <section class="band hidden" id="vista-clave">
+    <div class="wrap">
+      <div class="rule" aria-hidden="true"></div>
+      <h1 id="clave-titulo">Crea tu contraseña</h1>
+      <p class="lede" id="clave-intro">Es la que usarás a partir de ahora para entrar con tu correo.</p>
+      <form id="form-clave" novalidate>
+        <div class="field">
+          <label for="clave-nueva">Contraseña</label>
+          <input type="password" id="clave-nueva" autocomplete="new-password" placeholder="Mínimo 8 caracteres">
+          <p class="hint">Elige una que solo sepas tú. David no puede verla.</p>
+        </div>
+        <div class="field">
+          <label for="clave-repe">Repite la contraseña</label>
+          <input type="password" id="clave-repe" autocomplete="new-password">
+        </div>
+        <button class="btn btn-navy btn-wide" type="submit">Guardar y entrar</button>
+        <p class="msg hidden" id="clave-msg" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Sin acceso activo -->
+  <section class="band hidden" id="vista-inactivo">
+    <div class="wrap">
+      <div class="rule" aria-hidden="true"></div>
+      <h1>Tu aula no está activa</h1>
+      <p class="lede">Ahora mismo tu acceso está en pausa o ha terminado. Si crees que es un error, escríbeme por Instagram a @entiendelaquimica.</p>
+      <p style="margin-top:18px"><button class="btn btn-plain" type="button" data-salir>Salir</button></p>
+    </div>
+  </section>
+
+  <!-- El aula -->
+  <div id="vista-aula" class="hidden">
+    <section class="band alt">
+      <div class="wrap">
+        <h1 id="hola">Hola</h1>
+        <p class="lede">Esto es lo que tienes por delante.</p>
+        <div style="margin-top:26px">
+          <h2 id="prox-titulo">Próxima clase</h2>
+          <p class="next-when" id="prox-cuando"></p>
+          <p class="lede" id="prox-desc"></p>
+          <div class="next-actions">
+            <a class="btn btn-red hidden" id="meet-btn" target="_blank" rel="noopener noreferrer">Entrar con Meet</a>
+            <span class="hint" id="meet-nota" style="margin:0"></span>
+          </div>
+        </div>
+        <div class="cancel-note hidden" id="cancelada"></div>
+        <div class="progress-line">
+          <span><b id="progreso"></b> clases hechas</span>
+          <div class="dots" id="puntos" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>Tu tarea</h2>
+        <p class="lede" id="tarea-texto"></p>
+        <span class="task-state" id="tarea-estado"></span>
+        <figure class="task-photo hidden" id="tarea-foto"><img id="tarea-img" alt="Foto de la tarea entregada"><figcaption id="tarea-nombre"></figcaption></figure>
+        <div class="pdf-file hidden" id="tarea-pdf"></div>
+        <div class="teacher-comment hidden" id="tarea-comentario"><p class="who">Comentario de David</p><p id="tarea-comentario-texto"></p></div>
+        <div class="task-actions">
+          <button class="btn btn-navy hidden" type="button" id="tarea-subir">Subir foto o PDF de la tarea</button>
+          <button class="link-btn hidden" type="button" id="tarea-quitar">Quitar el archivo</button>
+        </div>
+        <input type="file" id="tarea-archivo" class="hidden" accept="image/*,application/pdf,.pdf">
+        <p class="msg hidden" id="tarea-msg" role="alert"></p>
+        <p class="note hidden" id="tarea-ayuda">Foto del cuaderno o PDF si trabajas en tablet, con los pasos escritos. Máximo 10 MB.</p>
+      </div>
+    </section>
+
+    <section class="band alt">
+      <div class="wrap">
+        <h2>Tus errores</h2>
+        <p class="lede">En verde, los que ya dominas. En rojo, los que todavía te quitan puntos, con su día del libro para repasarlo.</p>
+        <ul class="err-list" id="errores"></ul>
+        <p class="err-summary" id="errores-resumen"></p>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>Cómo voy</h2>
+        <p class="lede">Tus simulacros, para ver de dónde partías y cómo avanza la nota.</p>
+        <div class="goal-line" id="objetivo"></div>
+        <ul class="sim-list" id="simulacros"></ul>
+      </div>
+    </section>
+
+    <section class="band alt">
+      <div class="wrap">
+        <h2>Tu material</h2>
+        <p class="lede">Tu libro, los exámenes de tu comunidad y tu carpeta de fichas.</p>
+        <ul class="material-list" id="material"></ul>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>Dudas entre clases</h2>
+        <p class="lede">Si te atascas con la tarea o con un ejercicio, escríbeme por Instagram a
+          <a href="https://www.instagram.com/entiendelaquimica" target="_blank" rel="noopener noreferrer" style="color:var(--red);font-weight:700">@entiendelaquimica</a>
+          y te respondo por ahí. Y apunta las dudas para verlas en la próxima clase.</p>
+      </div>
+    </section>
+
+    <section class="band alt">
+      <div class="wrap">
+        <h2>Condiciones del programa</h2>
+        <ul class="cond-list">
+          <li>Se pueden <b>añadir clases en cualquier momento</b>.</li>
+          <li>Avisando con <b>24 horas</b> de antelación, la clase se cambia sin problema.</li>
+          <li>Con menos de 24 horas de aviso, o sin avisar, la clase <b>cuenta como dada</b>.</li>
+          <li>Una vez en todo el programa, por enfermedad, la clase se recupera aunque sea sin aviso.</li>
+          <li>Si la cancela David, la clase siempre se recupera.</li>
+          <li>Las clases duran <b>60 minutos</b> y, si se empieza tarde, se termina a la hora prevista.</li>
+          <li>Las clases se pueden usar hasta la PAU extraordinaria y después caducan.</li>
+          <li>En pareja, si falta uno de los dos, la clase se da igual.</li>
+          <li><b>Garantía:</b> si tras la primera clase no convence, se devuelve todo menos esa clase. A partir de la segunda no hay devoluciones salvo fuerza mayor.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>Tus clases</h2>
+        <p class="lede">El programa entero, con lo que vimos en cada clase y su tarea corregida.</p>
+        <ol class="class-list" id="clases"></ol>
+      </div>
+    </section>
+
+    <section class="band alt">
+      <div class="wrap">
+        <h2>Tu acceso</h2>
+        <p class="lede" id="acceso-texto"></p>
+        <form id="form-cambiar" class="access-box" novalidate>
+          <div class="field"><label for="cambiar-actual">Contraseña actual</label><input type="password" id="cambiar-actual" autocomplete="current-password"></div>
+          <div class="field"><label for="cambiar-nueva">Contraseña nueva</label><input type="password" id="cambiar-nueva" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
+          <div class="field"><label for="cambiar-repe">Repite la contraseña nueva</label><input type="password" id="cambiar-repe" autocomplete="new-password"></div>
+          <button class="btn btn-plain" type="submit">Cambiar mi contraseña</button>
+          <p class="msg hidden" id="cambiar-msg" role="status"></p>
+        </form>
+        <p style="margin-top:22px"><button class="btn btn-plain" type="button" data-salir>Salir del aula</button></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer><div class="wrap">Entiende la Química. Clases online de Química para la PAU.</div></footer>
+
+<script>window.__hashInicial = location.hash;</script>
+<script src="/aula/supabase.js"></script>
+<script src="/aula/comun.js"></script>
+<script src="/aula/alumno.js"></script>
+</body>
+</html>

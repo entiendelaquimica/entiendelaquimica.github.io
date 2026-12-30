@@ -1,0 +1,347 @@
+/* Aula del alumno (la familia entra con la misma cuenta) */
+(function(){
+  "use strict";
+  var MIN_CLAVE = 8;
+  var hashInicial = window.__hashInicial || "";
+  var datos = null; /* lo que se ha cargado del aula */
+
+  function vista(id){
+    ["cargando","vista-entrar","vista-clave","vista-inactivo","vista-aula"].forEach(function(v){
+      $("#" + v).classList.toggle("hidden", v !== id);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- arranque ---------- */
+  async function iniciar(){
+    var tipo = (hashInicial.match(/type=(invite|recovery|signup|magiclink)/) || [])[1];
+    var fallo = (hashInicial.match(/error_description=([^&]+)/) || [])[1];
+    var r = await sb.auth.getSession();
+    var sesion = r.data && r.data.session;
+    if(sesion && (tipo === "invite" || tipo === "recovery" || tipo === "signup")){
+      $("#clave-titulo").textContent = tipo === "recovery" ? "Pon una contraseña nueva" : "Crea tu contraseña";
+      $("#clave-intro").textContent = tipo === "recovery"
+        ? "Después entrarás con tu correo y esta contraseña nueva."
+        : "Es la que usarás a partir de ahora para entrar con tu correo. Tu familia puede usar la misma cuenta para ver tu aula.";
+      vista("vista-clave");
+      $("#clave-nueva").focus();
+      return;
+    }
+    if(sesion){ return cargarAula(); }
+    vista("vista-entrar");
+    if(fallo){
+      mostrar("#entrar-msg", /expired|invalid/i.test(decodeURIComponent(fallo))
+        ? "Ese enlace ya no vale: ha caducado o ya se usó. Si tenías que crear tu contraseña, pide a David una invitación nueva; si la habías olvidado, usa «He olvidado mi contraseña»."
+        : "No se ha podido abrir el enlace. Pide uno nuevo.", false);
+    }
+  }
+
+  /* ---------- entrar ---------- */
+  $("#form-entrar").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var email = $("#entrar-email").value.trim().toLowerCase(), clave = $("#entrar-clave").value;
+    if(!EMAIL_RE.test(email) || !clave) return mostrar("#entrar-msg", "Escribe tu correo y tu contraseña.", false);
+    $("#entrar-btn").disabled = true;
+    var r = await sb.auth.signInWithPassword({ email: email, password: clave });
+    $("#entrar-btn").disabled = false;
+    $("#entrar-clave").value = "";
+    if(r.error) return mostrar("#entrar-msg", textoError(r.error), false);
+    mostrar("#entrar-msg", "", true);
+    cargarAula();
+  });
+
+  $("#olvido-abrir").addEventListener("click", function(){
+    var f = $("#form-olvido"); f.classList.toggle("hidden");
+    if(!f.classList.contains("hidden")){ $("#olvido-email").value = $("#entrar-email").value; $("#olvido-email").focus(); }
+  });
+  $("#form-olvido").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var email = $("#olvido-email").value.trim().toLowerCase();
+    if(!EMAIL_RE.test(email)) return mostrar("#olvido-msg", "Escribe un correo válido.", false);
+    var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/aula/" });
+    if(r.error && /rate|too many/i.test(r.error.message)) return mostrar("#olvido-msg", textoError(r.error), false);
+    /* respuesta neutra: no se dice si el correo existe */
+    mostrar("#olvido-msg", "Si ese correo tiene un aula activa, te llegará un enlace para poner una contraseña nueva. Mira también en spam.", true);
+  });
+
+  /* ---------- crear o renovar la contraseña ---------- */
+  $("#form-clave").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var a = $("#clave-nueva").value, b = $("#clave-repe").value;
+    if(a.length < MIN_CLAVE) return mostrar("#clave-msg", "La contraseña tiene que tener al menos " + MIN_CLAVE + " caracteres.", false);
+    if(a !== b) return mostrar("#clave-msg", "Las dos contraseñas no coinciden.", false);
+    var r = await sb.auth.updateUser({ password: a });
+    $("#clave-nueva").value = ""; $("#clave-repe").value = "";
+    if(r.error) return mostrar("#clave-msg", textoError(r.error), false);
+    history.replaceState(null, "", location.pathname);
+    cargarAula();
+  });
+
+  /* ---------- cambiar la contraseña desde dentro ---------- */
+  $("#form-cambiar").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var actual = $("#cambiar-actual").value, a = $("#cambiar-nueva").value, b = $("#cambiar-repe").value;
+    if(a.length < MIN_CLAVE) return mostrar("#cambiar-msg", "La contraseña nueva tiene que tener al menos " + MIN_CLAVE + " caracteres.", false);
+    if(a !== b) return mostrar("#cambiar-msg", "Las dos contraseñas nuevas no coinciden.", false);
+    var u = await sb.auth.getUser();
+    var email = u.data && u.data.user ? u.data.user.email : "";
+    var comprobar = await sb.auth.signInWithPassword({ email: email, password: actual });
+    if(comprobar.error) { $("#cambiar-actual").value = ""; return mostrar("#cambiar-msg", "La contraseña actual no es correcta. No se ha cambiado nada.", false); }
+    var r = await sb.auth.updateUser({ password: a });
+    ["#cambiar-actual","#cambiar-nueva","#cambiar-repe"].forEach(function(s){ $(s).value = ""; });
+    if(r.error) return mostrar("#cambiar-msg", textoError(r.error), false);
+    mostrar("#cambiar-msg", "Contraseña cambiada.", true);
+  });
+
+  document.addEventListener("click", async function(ev){
+    if(!ev.target.closest || !ev.target.closest("[data-salir]")) return;
+    await sb.auth.signOut();
+    datos = null;
+    $("#entrar-email").value = "";
+    vista("vista-entrar");
+  });
+
+  /* ---------- cargar el aula ---------- */
+  async function cargarAula(){
+    vista("cargando");
+    var p = await sb.from("perfiles").select("rol,alumno_id").maybeSingle();
+    if(p.data && p.data.rol === "profesor"){ location.href = "/aula/panel/"; return; }
+    var a = await sb.from("alumnos").select("*").maybeSingle();
+    if(a.error){ vista("vista-entrar"); return mostrar("#entrar-msg", textoError(a.error), false); }
+    if(!a.data){ return vista("vista-inactivo"); }
+    var id = a.data.id;
+    var res = await Promise.all([
+      sb.from("clases").select("*").eq("alumno_id", id).order("numero"),
+      sb.from("tareas").select("*").eq("alumno_id", id),
+      sb.from("errores").select("*").eq("alumno_id", id).order("creado"),
+      sb.from("simulacros").select("*").eq("alumno_id", id).order("orden"),
+      sb.from("cancelaciones").select("*").eq("alumno_id", id).order("creado"),
+      sb.from("ajustes").select("valor").eq("clave", "libro_url").maybeSingle()
+    ]);
+    var u = await sb.auth.getUser();
+    datos = {
+      alumno: a.data, clases: res[0].data || [], tareas: res[1].data || [], errores: res[2].data || [],
+      simulacros: res[3].data || [], cancelaciones: res[4].data || [], libro: res[5].data ? res[5].data.valor : "",
+      email: u.data && u.data.user ? u.data.user.email : a.data.email
+    };
+    pintar();
+    vista("vista-aula");
+  }
+
+  /* ---------- pintar ---------- */
+  function pintar(){
+    var a = datos.alumno, clases = datos.clases;
+    var prox = clases.filter(function(c){ return c.estado === "next"; })[0];
+    var hechas = clases.filter(function(c){ return c.estado === "done"; }).length;
+    var cuando = fecha(a.proxima);
+    $("#hola").textContent = "Hola, " + a.nombre;
+    if(prox){
+      $("#prox-titulo").textContent = "Próxima clase, la " + prox.numero + " de " + clases.length + ": " + prox.tema;
+      $("#prox-cuando").textContent = capitalizar(fmtFecha(cuando));
+      $("#prox-desc").textContent = prox.descripcion ? prox.descripcion + "." : "";
+      var meet = $("#meet-btn");
+      if(a.meet){ meet.href = a.meet; meet.classList.remove("hidden"); }
+      else meet.classList.add("hidden");
+      $("#meet-nota").textContent = a.meet
+        ? (a.modalidad === "pareja" ? "Clase en pareja" + (a.pareja_con ? " con " + a.pareja_con : "") + ": compartís este enlace." : "")
+        : "El enlace de Meet aparecerá aquí antes de la clase.";
+    } else {
+      $("#prox-titulo").textContent = "Programa terminado";
+      $("#prox-cuando").textContent = "Todas tus clases están hechas.";
+      $("#prox-desc").textContent = "Tu lista de errores y tus clases quedan aquí para repasar.";
+      $("#meet-btn").classList.add("hidden"); $("#meet-nota").textContent = "";
+    }
+    var canc = prox ? datos.cancelaciones.filter(function(c){ return c.numero === prox.numero; }).pop() : null;
+    $("#cancelada").classList.toggle("hidden", !canc);
+    if(canc){
+      $("#cancelada").innerHTML = "<b>La sesión de esta clase quedó cancelada</b>" + (canc.motivo ? " (" + esc(canc.motivo) + ")" : "") +
+        ". No cuenta como clase dada" + (cuando ? ": queda para el " + esc(fmtFecha(cuando)) + "." : " y está pendiente de nueva fecha.");
+    }
+    $("#progreso").textContent = hechas + " de " + clases.length;
+    $("#puntos").innerHTML = clases.map(function(c){ return '<i class="' + (c.estado === "done" ? "done" : c.estado === "next" ? "next" : "") + '"></i>'; }).join("");
+
+    pintarTarea();
+    pintarErrores();
+    pintarSimulacros();
+    pintarMaterial();
+    pintarClases();
+    $("#acceso-texto").textContent = "Entras con " + datos.email + " y tu contraseña. Tu familia puede entrar con la misma cuenta para ver cómo vas.";
+  }
+
+  function tareaActual(){ return datos.tareas.filter(function(t){ return t.archivada_en == null; })[0] || null; }
+
+  function htmlArchivo(t){
+    if(!t.archivo_path) return "";
+    return t.archivo_tipo === "pdf"
+      ? '<p><a class="pdf-link" data-ruta="' + esc(t.archivo_path) + '" target="_blank" rel="noopener noreferrer">Abrir el PDF entregado</a></p><p class="file">' + esc(t.archivo_nombre) + '</p>'
+      : '<img data-ruta="' + esc(t.archivo_path) + '" alt="Foto de la tarea"><p class="file">' + esc(t.archivo_nombre) + '</p>';
+  }
+  /* los archivos son privados: se abren con enlaces que caducan en 15 minutos */
+  function resolverArchivos(raiz){
+    raiz.querySelectorAll("[data-ruta]").forEach(function(el){
+      enlaceArchivo(el.getAttribute("data-ruta")).then(function(u){
+        if(!u) return;
+        if(el.tagName === "IMG") el.src = u; else el.href = u;
+      });
+    });
+  }
+
+  function pintarTarea(){
+    var t = tareaActual();
+    var hay = !!(t && t.texto);
+    $("#tarea-texto").textContent = hay ? t.texto : "Sin tarea nueva por ahora.";
+    var st = $("#tarea-estado");
+    if(!hay){ st.textContent = "Sin tarea"; st.className = "task-state ok"; }
+    else if(t.estado === "corregida"){ st.textContent = "Corregida"; st.className = "task-state ok"; }
+    else if(t.estado === "entregada"){ st.textContent = "Entregada, pendiente de corrección"; st.className = "task-state ok"; }
+    else { st.textContent = "Sin entregar"; st.className = "task-state"; }
+    var esPdf = t && t.archivo_tipo === "pdf";
+    $("#tarea-foto").classList.toggle("hidden", !(t && t.archivo_path && !esPdf));
+    $("#tarea-pdf").classList.toggle("hidden", !(t && t.archivo_path && esPdf));
+    if(t && t.archivo_path && !esPdf){
+      $("#tarea-img").removeAttribute("src");
+      $("#tarea-nombre").textContent = t.archivo_nombre || "";
+      enlaceArchivo(t.archivo_path).then(function(u){ if(u) $("#tarea-img").src = u; });
+    }
+    if(t && t.archivo_path && esPdf){ $("#tarea-pdf").innerHTML = "<p><b>PDF entregado.</b></p>" + htmlArchivo(t); resolverArchivos($("#tarea-pdf")); }
+    $("#tarea-comentario").classList.toggle("hidden", !(t && t.comentario));
+    if(t && t.comentario) $("#tarea-comentario-texto").textContent = t.comentario;
+    var puede = hay && t.estado !== "corregida";
+    $("#tarea-subir").classList.toggle("hidden", !puede);
+    $("#tarea-subir").textContent = t && t.archivo_path ? "Cambiar el archivo" : "Subir foto o PDF de la tarea";
+    $("#tarea-ayuda").classList.toggle("hidden", !puede);
+    $("#tarea-quitar").classList.toggle("hidden", !(puede && t.archivo_path));
+  }
+
+  function pintarErrores(){
+    var lista = datos.errores.slice().sort(function(x, y){ return x.estado === y.estado ? 0 : (x.estado === "pending" ? -1 : 1); });
+    $("#errores").innerHTML = lista.length ? lista.map(function(e){
+      return '<li class="err ' + e.estado + '"><span class="mark" aria-hidden="true">' + (e.estado === "mastered" ? "✓" : "!") + '</span>' +
+        '<span class="sr-only">' + (e.estado === "mastered" ? "Dominado: " : "Pendiente: ") + '</span>' +
+        '<span class="body"><span class="t">' + esc(e.texto) + '</span>' + (e.detalle ? '<span class="s" style="display:block">' + esc(e.detalle) + '</span>' : '') + '</span>' +
+        (e.dia ? '<span class="day">Libro<b>Día ' + e.dia + '</b></span>' : '<span class="day"></span>') + '</li>';
+    }).join("") : '<li class="err"><span class="body"><span class="s">Todavía no hay errores apuntados. Aparecerán aquí según avancemos.</span></span></li>';
+    var pend = datos.errores.filter(function(e){ return e.estado === "pending"; }).length, dom = datos.errores.length - pend;
+    $("#errores-resumen").innerHTML = datos.errores.length
+      ? "<b>" + dom + "</b> dominado" + (dom === 1 ? "" : "s") + ", <b>" + pend + "</b> pendiente" + (pend === 1 ? "" : "s") + ". Un error pasa a verde cuando David ve que ya no te falla."
+      : "";
+  }
+
+  function pintarSimulacros(){
+    var a = datos.alumno, p = a.nota_partida || "", o = a.nota_objetivo || "";
+    $("#objetivo").innerHTML = (p || o)
+      ? '<div class="goal-nums">' + (p ? '<span><span class="k">Nota de partida</span><span class="v">' + esc(p) + '</span></span>' : '') +
+        (o ? '<span><span class="k">Nota objetivo</span><span class="v">' + esc(o) + '</span></span>' : '') +
+        '</div><p>Es la meta que guía el plan, no una nota prometida: la nota la decides tú con el trabajo de cada semana.</p>'
+      : '<p>Todavía no hay nota de partida ni objetivo. Los pondremos tras el diagnóstico.</p>';
+    $("#simulacros").innerHTML = datos.simulacros.map(function(s){
+      var hecho = !!s.nota;
+      return '<li class="sim"><div class="sim-head"><span class="t">' + esc(s.nombre) + '</span><span class="when">' +
+        esc(hecho && s.fecha ? fmtDia(new Date(s.fecha + "T12:00")) : s.cuando) + '</span></div><div class="sim-grid">' +
+        '<span><span class="k">Nota</span>' + (hecho ? '<span class="nota">' + esc(s.nota) + '</span>' : '<span class="pendiente">Pendiente</span>') + '</span>' +
+        '<span><span class="k">Error que más se repite</span>' + (hecho && s.error ? esc(s.error) : '<span class="pendiente">Se apuntará al hacerlo</span>') + '</span>' +
+        '</div></li>';
+    }).join("");
+  }
+
+  function pintarMaterial(){
+    var a = datos.alumno, items = [];
+    items.push('<li><span class="t">El libro «30 días, 30 errores»</span>' + (datos.libro ? '' : '<span class="estado-material">Pendiente</span>') +
+      '<span class="s">Tu copia, incluida en el programa, para repasar el día que toque según tus errores en rojo.</span>' +
+      (datos.libro ? '<a href="' + esc(datos.libro) + '" target="_blank" rel="noopener noreferrer">Abrir el libro</a>'
+                   : '<span class="s">David la dejará aquí muy pronto. No tienes que comprarlo.</span>') + '</li>');
+    var pau = a.comunidad ? MATERIAL_PAU[a.comunidad] : null;
+    if(pau){
+      items.push('<li><span class="t">Exámenes PAU de ' + esc(a.comunidad) + ', con criterios</span>' +
+        '<span class="s">Sitio oficial: ' + esc(pau.organismo) + '.</span>' +
+        '<span class="enlace-linea"><a href="' + esc(pau.url) + '" target="_blank" rel="noopener noreferrer">Exámenes PAU de ' + esc(a.comunidad) + '</a></span>' +
+        (pau.guia ? '<span class="enlace-linea"><a href="' + esc(pau.guia) + '" target="_blank" rel="noopener noreferrer">Guía oficial de Química (PDF)</a></span>' : '') +
+        '<span class="s">' + esc(pau.nota) + '</span><span class="s">' + esc(CONSEJO_PAU) + '</span></li>');
+    }
+    items.push('<li><span class="t">Tu carpeta de fichas y ejercicios</span>' + (a.fichas_url ? '' : '<span class="estado-material">Pendiente</span>') +
+      '<span class="s">Las fichas y ejercicios que vamos trabajando, por temas. Solo la ves tú.</span>' +
+      (a.fichas_url ? '<a href="' + esc(a.fichas_url) + '" target="_blank" rel="noopener noreferrer">Abrir la carpeta</a>'
+                    : '<span class="s">David la dejará aquí en cuanto la prepare.</span>') + '</li>');
+    $("#material").innerHTML = items.join("");
+  }
+
+  function pintarClases(){
+    var arch = {};
+    datos.tareas.forEach(function(t){ if(t.archivada_en != null) arch[t.archivada_en] = t; });
+    $("#clases").innerHTML = datos.clases.map(function(c){
+      var estado = c.estado === "done" ? "Hecha" : c.estado === "next" ? "Próxima" : "Pendiente";
+      var t = arch[c.numero], extra = "";
+      if(t && (t.texto || t.archivo_path)){
+        extra = '<div class="archived"><p class="archived-title">Tarea de esta clase</p>' + (t.texto ? '<p class="s">' + esc(t.texto) + '</p>' : '') +
+          htmlArchivo(t) + (t.comentario ? '<p class="comment"><b>Comentario de David:</b> ' + esc(t.comentario) + '</p>' : (t.estado === "entregada" ? '<p class="comment">Entregada, pendiente de corrección.</p>' : '')) + '</div>';
+      }
+      var canc = datos.cancelaciones.filter(function(x){ return x.numero === c.numero; }).length;
+      return '<li class="class-row ' + c.estado + '"><span class="class-num" aria-hidden="true">' + (c.estado === "done" ? "✓" : c.numero) + '</span>' +
+        '<span class="body"><span class="t">Clase ' + c.numero + ': ' + esc(c.tema) + '</span><span class="s" style="display:block">' +
+        esc(c.estado === "done" && c.visto ? c.visto : c.descripcion) + '</span>' +
+        (canc ? '<span class="class-cancelled" style="display:block">Sesión cancelada' + (canc > 1 ? " " + canc + " veces" : "") + '. No cuenta como clase dada.</span>' : '') +
+        extra + '</span><span class="class-state">' + estado + '</span></li>';
+    }).join("");
+    resolverArchivos($("#clases"));
+  }
+
+  /* ---------- entregar la tarea ---------- */
+  var MAX = 10 * 1024 * 1024;
+  $("#tarea-subir").addEventListener("click", function(){ $("#tarea-archivo").click(); });
+
+  function reducirFoto(f){
+    /* fotos del cuaderno a 1600 px como mucho, en JPEG: ocupan diez veces menos */
+    return createImageBitmap(f, { imageOrientation: "from-image" }).then(function(img){
+      var k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      var c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      return new Promise(function(ok){ c.toBlob(ok, "image/jpeg", 0.82); });
+    });
+  }
+
+  $("#tarea-archivo").addEventListener("change", async function(){
+    var f = this.files && this.files[0]; this.value = "";
+    if(!f || !datos) return;
+    var esPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+    var esImagen = /^image\//.test(f.type);
+    if(!esPdf && !esImagen) return mostrar("#tarea-msg", "Sube una foto (JPG o PNG) o un PDF. No se ha entregado nada.", false);
+    var anterior = tareaActual() && tareaActual().archivo_path;
+    mostrar("#tarea-msg", "Subiendo…", true);
+    var cuerpo = f, ext = "pdf", tipo = "application/pdf";
+    if(esImagen){
+      try { cuerpo = await reducirFoto(f); ext = "jpg"; tipo = "image/jpeg"; }
+      catch(e){ return mostrar("#tarea-msg", "No he podido leer esa foto. Prueba con otra o hazla en JPG.", false); }
+    }
+    if(cuerpo.size > MAX) return mostrar("#tarea-msg", "El archivo pesa más de 10 MB. Comprime el PDF y vuelve a intentarlo.", false);
+    var ruta = datos.alumno.id + "/" + crypto.randomUUID() + "." + ext;
+    var up = await sb.storage.from("tareas").upload(ruta, cuerpo, { contentType: tipo, upsert: false });
+    if(up.error) return mostrar("#tarea-msg", textoError(up.error), false);
+    var nombre = esImagen ? f.name.replace(/\.[^.]+$/, "") + ".jpg" : f.name;
+    var rpc = await sb.rpc("entregar_tarea", { p_path: ruta, p_nombre: nombre, p_tipo: esPdf ? "pdf" : "imagen" });
+    if(rpc.error){ await sb.storage.from("tareas").remove([ruta]); return mostrar("#tarea-msg", textoError(rpc.error), false); }
+    if(anterior) await sb.storage.from("tareas").remove([anterior]);
+    mostrar("#tarea-msg", "Entregada. David la verá en su panel.", true);
+    await recargarTareas();
+  });
+
+  $("#tarea-quitar").addEventListener("click", async function(){
+    var r = await sb.rpc("quitar_entrega");
+    if(r.error) return mostrar("#tarea-msg", textoError(r.error), false);
+    if(r.data) await sb.storage.from("tareas").remove([r.data]);
+    mostrar("#tarea-msg", "Archivo quitado.", true);
+    await recargarTareas();
+  });
+
+  async function recargarTareas(){
+    var t = await sb.from("tareas").select("*").eq("alumno_id", datos.alumno.id);
+    datos.tareas = t.data || [];
+    pintarTarea(); pintarClases();
+  }
+
+  sb.auth.onAuthStateChange(function(evento){
+    if(evento === "SIGNED_OUT" && datos){ datos = null; vista("vista-entrar"); }
+  });
+
+  iniciar();
+})();
