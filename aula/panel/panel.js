@@ -34,6 +34,7 @@
     if(!p.data || p.data.rol !== "profesor") return vista("vista-noprof");
     await cargar();
     vista("vista-panel");
+    cargarGuiones();
   }
   $("#form-entrar").addEventListener("submit", async function(ev){
     ev.preventDefault();
@@ -257,20 +258,58 @@
     $("#extra-tema").value = ""; mostrar("#extra-msg", "Clase " + r.data + " añadida a " + a.nombre + ".", true); await cargar();
   });
 
+  /* ---------- guiones (diagnóstico y mensajes) ---------- */
+  async function cargarGuiones(){
+    var r = await sb.from("guiones").select("*").order("orden");
+    var cont = $("#guiones");
+    if(r.error || !r.data){ cont.innerHTML = '<p class="empty-note">No se han podido cargar. Recarga la página.</p>'; return; }
+    cont.innerHTML = r.data.map(function(g){
+      return '<details class="guion"><summary>' + esc(g.titulo) + '</summary>' +
+        '<textarea data-guion="' + esc(g.clave) + '" aria-label="' + esc(g.titulo) + '">' + esc(g.contenido) + '</textarea>' +
+        '<div class="summary-actions"><button class="btn btn-red" type="button" data-copiar="' + esc(g.clave) + '">Copiar</button>' +
+        '<button class="btn btn-plain" type="button" data-guardar="' + esc(g.clave) + '">Guardar cambios</button>' +
+        '<span class="hint" data-nota="' + esc(g.clave) + '" style="margin:0"></span></div></details>';
+    }).join("");
+  }
+  $("#guiones").addEventListener("click", async function(ev){
+    var b = ev.target.closest("button"); if(!b) return;
+    var clave = b.getAttribute("data-copiar") || b.getAttribute("data-guardar");
+    var ta = $('#guiones textarea[data-guion="' + clave + '"]'), nota = $('#guiones [data-nota="' + clave + '"]');
+    if(b.hasAttribute("data-copiar")){
+      try { await navigator.clipboard.writeText(ta.value); nota.textContent = "Copiado."; }
+      catch(e){ ta.select(); nota.textContent = "Selecciónalo y cópialo a mano."; }
+      return;
+    }
+    if(!ta.value.trim()){ nota.textContent = "No puede quedar vacío."; return; }
+    b.disabled = true;
+    var r = await sb.from("guiones").update({ contenido: ta.value, editado: new Date().toISOString() }).eq("clave", clave);
+    b.disabled = false;
+    nota.textContent = r.error ? textoError(r.error) : "Guardado.";
+  });
+
   /* ---------- material ---------- */
   function pintarMaterial(){
-    if(document.activeElement !== $("#libro-url")) $("#libro-url").value = D.libro;
+    $("#libro-estado").textContent = D.libro === "archivo"
+      ? "Libro subido. Si subes otro, sustituye al anterior. Solo lo abren los alumnos activos, con un enlace que caduca a los 15 minutos."
+      : "Todavía no hay libro. Se guarda en privado: solo lo abren los alumnos activos, con un enlace que caduca a los 15 minutos.";
+    $("#libro-btn").textContent = D.libro === "archivo" ? "Cambiar el libro" : "Subir el libro";
     var a = alumno($("#fichas-alumno").value);
     if(document.activeElement !== $("#fichas-url")) $("#fichas-url").value = a ? (a.fichas_url || "") : "";
   }
   $("#fichas-alumno").addEventListener("change", function(){ var a = alumno(this.value); $("#fichas-url").value = a ? (a.fichas_url || "") : ""; });
   $("#form-libro").addEventListener("submit", async function(ev){
     ev.preventDefault();
-    var v = $("#libro-url").value.trim();
-    if(v && !esUrl(v)) return mostrar("#libro-msg", "El enlace tiene que empezar por https://", false);
-    var r = await sb.from("ajustes").update({ valor: v }).eq("clave", "libro_url");
-    if(r.error) return mostrar("#libro-msg", textoError(r.error), false);
-    mostrar("#libro-msg", v ? "Enlace del libro guardado." : "Libro pendiente.", true); await cargar();
+    var f = $("#libro-archivo").files[0];
+    if(!f) return mostrar("#libro-msg", "Elige primero el PDF del libro.", false);
+    if(f.type !== "application/pdf") return mostrar("#libro-msg", "Tiene que ser un PDF.", false);
+    if(f.size > 50 * 1024 * 1024) return mostrar("#libro-msg", "El PDF pasa de 50 MB. Prueba con una versión más ligera.", false);
+    $("#libro-btn").disabled = true; mostrar("#libro-msg", "Subiendo…", true);
+    var up = await sb.storage.from("material").upload("libro.pdf", f, { upsert: true, contentType: "application/pdf" });
+    if(!up.error) up = await sb.from("ajustes").update({ valor: "archivo" }).eq("clave", "libro_url");
+    $("#libro-btn").disabled = false;
+    if(up.error) return mostrar("#libro-msg", textoError(up.error), false);
+    $("#libro-archivo").value = "";
+    mostrar("#libro-msg", "Libro subido. Ya lo tienen todos tus alumnos activos.", true); await cargar();
   });
   $("#form-fichas").addEventListener("submit", async function(ev){
     ev.preventDefault();

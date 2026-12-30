@@ -244,11 +244,26 @@
     }).join("");
   }
 
+  document.addEventListener("click", async function(ev){
+    if(!ev.target || ev.target.id !== "abrir-libro") return;
+    var b = ev.target, w = window.open("", "_blank");
+    b.disabled = true; b.textContent = "Abriendo…";
+    var r = await sb.storage.from("material").createSignedUrl("libro.pdf", 900);
+    b.disabled = false; b.textContent = "Abrir el libro";
+    if(r.error || !r.data){ if(w) w.close(); alertaLibro(); return; }
+    if(w) w.location = r.data.signedUrl; else location.href = r.data.signedUrl;
+  });
+  function alertaLibro(){
+    var b = document.getElementById("abrir-libro");
+    if(b) b.insertAdjacentHTML("afterend", '<span class="s">No se ha podido abrir. Recarga la página y prueba otra vez.</span>');
+  }
+
   function pintarMaterial(){
     var a = datos.alumno, items = [];
     items.push('<li><span class="t">El libro «30 días, 30 errores»</span>' + (datos.libro ? '' : '<span class="estado-material">Pendiente</span>') +
       '<span class="s">Tu copia, incluida en el programa, para repasar el día que toque según tus errores en rojo.</span>' +
-      (datos.libro ? '<a href="' + esc(datos.libro) + '" target="_blank" rel="noopener noreferrer">Abrir el libro</a>'
+      (datos.libro === "archivo" ? '<button type="button" class="link-btn" id="abrir-libro">Abrir el libro</button>'
+       : datos.libro ? '<a href="' + esc(datos.libro) + '" target="_blank" rel="noopener noreferrer">Abrir el libro</a>'
                    : '<span class="s">David la dejará aquí muy pronto. No tienes que comprarlo.</span>') + '</li>');
     var pau = a.comunidad ? MATERIAL_PAU[a.comunidad] : null;
     if(pau){

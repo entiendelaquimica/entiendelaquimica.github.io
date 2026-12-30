@@ -109,10 +109,10 @@
     <section class="band alt" id="sec-material">
       <div class="wrap">
         <h2>Material del aula</h2>
-        <p class="lede">Los exámenes PAU ya están enlazados por comunidad. Te quedan el libro (súbelo como archivo privado, nunca la página de compra) y la carpeta de fichas de cada alumno.</p>
+        <p class="lede">Los exámenes PAU ya están enlazados por comunidad. Te quedan el libro y la carpeta de fichas de cada alumno.</p>
         <form id="form-libro" novalidate>
-          <div class="field"><label for="libro-url">Enlace privado del libro, común para todos</label><input type="url" id="libro-url" placeholder="https://..." autocomplete="off"></div>
-          <button class="btn btn-plain" type="submit">Guardar el enlace del libro</button>
+          <div class="field"><label for="libro-archivo">El libro en PDF, común para todos</label><input type="file" id="libro-archivo" accept="application/pdf"><p class="hint" id="libro-estado">Se guarda en privado: solo lo abren los alumnos activos, con un enlace que caduca a los 15 minutos.</p></div>
+          <button class="btn btn-plain" type="submit" id="libro-btn">Subir el libro</button>
           <p class="msg hidden" id="libro-msg" role="status"></p>
         </form>
         <form id="form-fichas" novalidate style="margin-top:26px">
@@ -124,7 +124,15 @@
       </div>
     </section>
 
-    <section class="band" id="sec-alta">
+    <section class="band" id="sec-guiones">
+      <div class="wrap">
+        <h2>Diagnóstico y mensajes para familias</h2>
+        <p class="lede">Solo los ves tú. Copia, cambia lo que va entre corchetes y envía. Si cambias un texto, guárdalo y la próxima vez saldrá así.</p>
+        <div id="guiones"><p class="empty-note">Cargando…</p></div>
+      </div>
+    </section>
+
+    <section class="band alt" id="sec-alta">
       <div class="wrap">
         <h2>Dar de alta a un alumno</h2>
         <p class="lede">Si lo das de alta como Activo, le llega al momento una invitación por correo para crear su contraseña. Tú nunca la verás.</p>
@@ -151,7 +159,7 @@
       </div>
     </section>
 
-    <section class="band alt" id="sec-alumnos">
+    <section class="band" id="sec-alumnos">
       <div class="wrap">
         <h2>Alumnos</h2>
         <p class="lede">En pausa o Terminado deja de poder entrar al momento. Dar de baja cierra el acceso y bloquea sus datos; eliminar los borra del aula y es definitivo. Los justificantes de pago se guardan fuera del aula.</p>

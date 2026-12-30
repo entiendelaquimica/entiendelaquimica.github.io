@@ -371,3 +371,9 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
 .sim-edit{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:6px}
 .sim-edit input{width:auto;padding:8px 10px}
 .sim-edit .nombre{font-weight:600;color:var(--navy);min-width:180px}
+
+.guion{border:1px solid var(--line,#d9dde6);border-radius:10px;background:#fff;margin:0 0 10px;padding:0 14px}
+.guion summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:44px;color:var(--navy)}
+.guion[open] summary{border-bottom:1px solid var(--line,#d9dde6);margin-bottom:10px}
+.guion textarea{width:100%;min-height:260px;font:inherit;line-height:1.5;padding:10px;border:1px solid var(--line,#d9dde6);border-radius:8px;resize:vertical}
+.guion .summary-actions{margin:10px 0 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
