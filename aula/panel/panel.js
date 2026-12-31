@@ -30,7 +30,7 @@
   async function iniciar(){
     var s = await sb.auth.getSession();
     if(!s.data.session) return vista("vista-entrar");
-    var p = await sb.from("perfiles").select("rol").maybeSingle();
+    var p = await sb.from("perfiles").select("rol").eq("id", s.data.session.user.id).maybeSingle();
     if(!p.data || p.data.rol !== "profesor") return vista("vista-noprof");
     await cargar();
     vista("vista-panel");

@@ -104,9 +104,12 @@
   /* ---------- cargar el aula ---------- */
   async function cargarAula(){
     vista("cargando");
-    var p = await sb.from("perfiles").select("rol,alumno_id").maybeSingle();
+    var u = await sb.auth.getUser();
+    if(!u.data || !u.data.user){ return vista("vista-entrar"); }
+    var p = await sb.from("perfiles").select("rol,alumno_id").eq("id", u.data.user.id).maybeSingle();
     if(p.data && p.data.rol === "profesor"){ location.href = "/aula/panel/"; return; }
-    var a = await sb.from("alumnos").select("*").maybeSingle();
+    if(!p.data || !p.data.alumno_id){ return vista("vista-inactivo"); }
+    var a = await sb.from("alumnos").select("*").eq("id", p.data.alumno_id).maybeSingle();
     if(a.error){ vista("vista-entrar"); return mostrar("#entrar-msg", textoError(a.error), false); }
     if(!a.data){ return vista("vista-inactivo"); }
     var id = a.data.id;
