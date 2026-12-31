@@ -44,6 +44,7 @@
     vista("cargando"); iniciar();
   });
   $("#salir").addEventListener("click", async function(){ await sb.auth.signOut(); D = null; vista("vista-entrar"); });
+  $("#salir-noprof").addEventListener("click", async function(){ await sb.auth.signOut(); D = null; vista("vista-entrar"); });
 
   /* ---------- datos ---------- */
   async function cargar(){
