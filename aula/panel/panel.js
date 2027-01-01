@@ -10,6 +10,7 @@
   }
   function por(lista, campo, valor){ return lista.filter(function(x){ return x[campo] === valor; }); }
   function alumno(id){ return D.alumnos.filter(function(a){ return a.id === id; })[0]; }
+  var CURSOS = ["2º Bachillerato","1º Bachillerato","4º ESO","3º ESO","2º ESO","1º de carrera","Otro"];
   function clasesDe(id){ return por(D.clases, "alumno_id", id).sort(function(a, b){ return a.numero - b.numero; }); }
   function proxDe(id){ return clasesDe(id).filter(function(c){ return c.estado === "next"; })[0]; }
   function hechasDe(id){ return clasesDe(id).filter(function(c){ return c.estado === "done"; }).length; }
@@ -366,6 +367,11 @@
   });
   (function(){ var d = new Date(Date.now() + 864e5); d.setHours(17, 30, 0, 0); $("#alta-primera").value = aInput(d); })();
   $("#alta-tipo").addEventListener("change", function(){ $("#alta-n-campo").classList.toggle("hidden", this.value !== "bono"); });
+  $("#alta-curso").addEventListener("change", function(){
+    var pau = /^2º?\s*Bach/i.test(this.value);
+    $("#alta-tipo").value = pau ? "pau" : "bono";
+    $("#alta-n-campo").classList.toggle("hidden", pau);
+  });
   $("#form-alta").addEventListener("submit", async function(ev){
     ev.preventDefault();
     var f = function(s){ return $(s).value.trim(); };
@@ -375,6 +381,7 @@
     if(!EMAIL_RE.test(email)) return mostrar("#alta-msg", "Escribe un correo válido.", false);
     if(D.alumnos.some(function(a){ return a.email === email; })) return mostrar("#alta-msg", "Ese correo ya tiene un aula.", false);
     var bono = $("#alta-tipo").value === "bono", nClases = parseInt($("#alta-n").value, 10);
+    if(!bono && !/^2º?\s*Bach/i.test($("#alta-curso").value)) return mostrar("#alta-msg", "El programa PAU es para 2º de Bachillerato. Para otros cursos, elige el de acompañamiento.", false);
     if(!bono && !$("#alta-comunidad").value) return mostrar("#alta-msg", "Elige su comunidad: hace falta para sus exámenes de la PAU.", false);
     if(bono && !(nClases >= 1 && nClases <= 40)) return mostrar("#alta-msg", "El programa tiene que tener entre 1 y 40 clases.", false);
     if(modo === "pareja" && !f("#alta-pareja")) return mostrar("#alta-msg", "Escribe el nombre de la pareja.", false);
@@ -433,7 +440,9 @@
         '<span class="student-controls"><label for="est-' + id + '">Estado</label><select id="est-' + id + '" data-campo="estado" data-id="' + id + '">' +
           ["Interesado","Activo","En pausa","Terminado"].map(function(e){ return "<option" + (e === a.estado ? " selected" : "") + ">" + e + "</option>"; }).join("") + '</select>' +
         '<label for="com-' + id + '">Comunidad</label><select id="com-' + id + '" data-campo="comunidad" data-id="' + id + '">' +
-          COMUNIDADES.map(function(c){ return "<option" + (c === a.comunidad ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + '</select></span>' +
+          COMUNIDADES.map(function(c){ return "<option" + (c === a.comunidad ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + '</select>' +
+        '<label for="cur-' + id + '">Curso</label><select id="cur-' + id + '" data-campo="curso" data-id="' + id + '">' +
+          CURSOS.concat(CURSOS.indexOf(a.curso) < 0 && a.curso ? [a.curso] : []).map(function(c){ return "<option" + (c === a.curso ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + '</select></span>' +
         '<span class="student-controls"><label for="np-' + id + '">Nota de partida</label><input type="text" id="np-' + id + '" data-campo="nota_partida" data-id="' + id + '" value="' + esc(a.nota_partida || "") + '" inputmode="decimal">' +
         '<label for="no-' + id + '">Objetivo</label><input type="text" id="no-' + id + '" data-campo="nota_objetivo" data-id="' + id + '" value="' + esc(a.nota_objetivo || "") + '" inputmode="decimal"></span>' +
         '<span class="student-controls"><label for="mt-' + id + '">Meet</label><input type="url" id="mt-' + id + '" data-campo="meet" data-id="' + id + '" value="' + esc(a.meet || "") + '" placeholder="https://meet.google.com/..."></span>' +
@@ -499,6 +508,7 @@
     var r = await sb.from("alumnos").update(upd).eq("id", id);
     if(r.error) return avisoLista(textoError(r.error), false);
     var texto = a.nombre + ": cambio guardado.";
+    if(c === "curso") texto = a.nombre + " pasa a " + val + ". " + (/^2º?\s*Bach/i.test(val) ? "En su aula ve lo de la PAU." : "En su aula ya no ve lo de la PAU (simulacros, libro y exámenes).");
     if(c === "estado"){
       try {
         if(val === "Terminado"){ await admin("revocar", id); texto = a.nombre + " queda como Terminado y su acceso, revocado."; }

@@ -194,6 +194,7 @@
 
     pintarTarea();
     pintarErrores();
+    ajustarNivel();
     pintarSimulacros();
     pintarMaterial();
     pintarClases();
@@ -251,7 +252,7 @@
       return '<li class="err ' + e.estado + '"><span class="mark" aria-hidden="true">' + (e.estado === "mastered" ? "✓" : "!") + '</span>' +
         '<span class="sr-only">' + (e.estado === "mastered" ? "Dominado: " : "Pendiente: ") + '</span>' +
         '<span class="body"><span class="t">' + esc(e.texto) + '</span>' + (e.detalle ? '<span class="s" style="display:block">' + esc(e.detalle) + '</span>' : '') + '</span>' +
-        (e.dia ? '<span class="day">Libro<b>Día ' + e.dia + '</b></span>' : '<span class="day"></span>') + '</li>';
+        (e.dia && esPAU() ? '<span class="day">Libro<b>Día ' + e.dia + '</b></span>' : '<span class="day"></span>') + '</li>';
     }).join("") : '<li class="err"><span class="body"><span class="s">Todavía no hay errores apuntados. Aparecerán aquí según avancemos.</span></span></li>';
     var pend = datos.errores.filter(function(e){ return e.estado === "pending"; }).length, dom = datos.errores.length - pend;
     $("#errores-resumen").innerHTML = datos.errores.length
@@ -259,9 +260,18 @@
       : "";
   }
 
+  /* Lo de la PAU (simulacros, libro, exámenes de la comunidad) solo para 2º de Bachillerato */
+  function esPAU(){ return /^2º?\s*Bach/i.test((datos.alumno && datos.alumno.curso) || ""); }
+  function ajustarNivel(){
+    var pau = esPAU();
+    if(!pau){
+      $("#errores-lede").textContent = "En verde, los que ya dominas. En rojo, los que todavía se te resisten.";
+      $("#material-lede").textContent = "Tu carpeta de fichas y ejercicios.";
+      $("#cond-caduca").textContent = "Las clases se pueden usar hasta el final del curso y después caducan.";
+    }
+  }
   function pintarSimulacros(){
-    var banda = $("#simulacros").closest("section");
-    if(banda) banda.classList.toggle("hidden", !datos.simulacros.length);
+    $("#banda-simulacros").classList.toggle("hidden", !esPAU() || !datos.simulacros.length);
     var a = datos.alumno, p = a.nota_partida || "", o = a.nota_objetivo || "";
     $("#objetivo").innerHTML = (p || o)
       ? '<div class="goal-nums">' + (p ? '<span><span class="k">Nota de partida</span><span class="v">' + esc(p) + '</span></span>' : '') +
@@ -294,12 +304,12 @@
 
   function pintarMaterial(){
     var a = datos.alumno, items = [];
-    items.push('<li><span class="t">El libro «30 días, 30 errores»</span>' + (datos.libro ? '' : '<span class="estado-material">Pendiente</span>') +
+    if(esPAU()) items.push('<li><span class="t">El libro «30 días, 30 errores»</span>' + (datos.libro ? '' : '<span class="estado-material">Pendiente</span>') +
       '<span class="s">Tu copia, incluida en tus clases, para repasar el día que toque según tus errores en rojo.</span>' +
       (datos.libro === "archivo" ? '<button type="button" class="link-btn" id="abrir-libro">Abrir el libro</button>'
        : datos.libro ? '<a href="' + esc(datos.libro) + '" target="_blank" rel="noopener noreferrer">Abrir el libro</a>'
                    : '<span class="s">David la dejará aquí muy pronto. No tienes que comprarlo.</span>') + '</li>');
-    var pau = a.comunidad && /^2/.test(a.curso || "2") ? MATERIAL_PAU[a.comunidad] : null;
+    var pau = a.comunidad && esPAU() ? MATERIAL_PAU[a.comunidad] : null;
     if(pau){
       items.push('<li><span class="t">Exámenes PAU de ' + esc(a.comunidad) + ', con criterios</span>' +
         '<span class="s">Sitio oficial: ' + esc(pau.organismo) + '.</span>' +
