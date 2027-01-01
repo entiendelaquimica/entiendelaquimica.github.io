@@ -330,8 +330,8 @@
   /* ---------- material ---------- */
   function pintarMaterial(){
     $("#libro-estado").textContent = D.libro === "archivo"
-      ? "Libro subido. Si subes otro, sustituye al anterior. Solo lo abren los alumnos activos, con un enlace que caduca a los 15 minutos."
-      : "Todavía no hay libro. Se guarda en privado: solo lo abren los alumnos activos, con un enlace que caduca a los 15 minutos.";
+      ? "Libro subido. Si subes otro, sustituye al anterior. Solo lo abren los alumnos activos de 2º de Bachillerato, con un enlace que caduca a los 15 minutos."
+      : "Todavía no hay libro. Se guarda en privado: solo lo abren los alumnos activos de 2º de Bachillerato, con un enlace que caduca a los 15 minutos.";
     $("#libro-btn").textContent = D.libro === "archivo" ? "Cambiar el libro" : "Subir el libro";
     var a = alumno($("#fichas-alumno").value);
     if(document.activeElement !== $("#fichas-url")) $("#fichas-url").value = a ? (a.fichas_url || "") : "";
@@ -349,7 +349,7 @@
     $("#libro-btn").disabled = false;
     if(up.error) return mostrar("#libro-msg", textoError(up.error), false);
     $("#libro-archivo").value = "";
-    mostrar("#libro-msg", "Libro subido. Ya lo tienen todos tus alumnos activos.", true); await cargar();
+    mostrar("#libro-msg", "Libro subido. Ya lo tienen tus alumnos activos de 2º de Bachillerato.", true); await cargar();
   });
   $("#form-fichas").addEventListener("submit", async function(ev){
     ev.preventDefault();
