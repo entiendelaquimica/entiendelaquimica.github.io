@@ -56,7 +56,7 @@
           <div class="field"><p class="field-label">Errores de hoy</p><div id="clase-nuevos"></div><button class="link-btn" type="button" id="clase-otro">Añadir otro error</button></div>
           <div class="field"><label for="clase-tarea">Tarea para la próxima clase</label><textarea id="clase-tarea" placeholder="Ej.: ejercicios 2, 4 y 6 de redox, con los pasos escritos"></textarea></div>
           <div class="field"><label for="clase-proxima">Próxima clase</label><input type="datetime-local" id="clase-proxima"></div>
-          <div class="field hidden" id="clase-pareja-campo"><label class="check"><input type="checkbox" id="clase-pareja" checked> <span id="clase-pareja-texto"></span></label><p class="hint" style="margin:4px 0 0">Se guarda lo mismo para los dos (qué vimos, tarea y próxima clase). Los errores se apuntan solo al alumno elegido arriba.</p></div>
+          <div class="field hidden" id="clase-pareja-campo"><label class="check"><input type="checkbox" id="clase-pareja" checked> <span id="clase-pareja-texto"></span></label><p class="hint" style="margin:4px 0 0">Se guarda lo mismo para todo el grupo (qué vimos, tarea y próxima clase). Los errores se apuntan solo al alumno elegido arriba.</p></div>
           <button class="btn btn-navy btn-wide" type="submit" id="clase-guardar">Guardar y generar el resumen</button>
           <p class="msg hidden" id="clase-msg" role="status"></p>
         </form>
@@ -145,10 +145,10 @@
           <div class="field hidden" id="alta-n-campo"><label for="alta-n">Número de clases del programa</label><input type="number" id="alta-n" min="1" max="40" value="4" inputmode="numeric"></div>
           <div class="field"><label for="alta-curso">Curso</label><select id="alta-curso"><option>2º Bachillerato</option><option>1º Bachillerato</option><option>4º ESO</option><option>3º ESO</option><option>2º ESO</option><option>1º de carrera</option><option>Otro</option></select><p class="hint">Lo de la PAU (simulacros, libro y exámenes) solo lo ve quien está en 2º de Bachillerato.</p></div>
           <div class="field"><label for="alta-comunidad">Comunidad autónoma (para el programa PAU)</label><select id="alta-comunidad"></select></div>
-          <fieldset><legend>¿Solo o en pareja?</legend><div class="radio-row">
-            <label class="radio"><input type="radio" name="alta-modo" value="solo" checked> Solo</label>
-            <label class="radio"><input type="radio" name="alta-modo" value="pareja"> En pareja</label></div></fieldset>
-          <div class="field hidden" id="alta-pareja-campo"><label for="alta-pareja">Nombre de la pareja</label><input type="text" id="alta-pareja" autocomplete="off"></div>
+          <fieldset><legend>¿Individual o en grupo?</legend><div class="radio-row">
+            <label class="radio"><input type="radio" name="alta-modo" value="solo" checked> Individual</label>
+            <label class="radio"><input type="radio" name="alta-modo" value="pareja"> En grupo reducido</label></div></fieldset>
+          <div class="field hidden" id="alta-pareja-campo"><label for="alta-pareja">Compañeros del grupo</label><input type="text" id="alta-pareja" autocomplete="off" placeholder="Ej.: Ana, Luis"></div>
           <div class="field"><label for="alta-familia">Contacto de la familia</label><input type="text" id="alta-familia" autocomplete="off" placeholder="Ej.: madre de Lucía, 600 000 000"><p class="hint">Un solo contacto. Solo lo ves tú.</p></div>
           <div class="nota-row">
             <div class="field"><label for="alta-partida">Nota de partida (opcional)</label><input type="text" id="alta-partida" inputmode="decimal" placeholder="Ej.: 4,5"></div>

@@ -173,7 +173,7 @@
       if(a.meet){ meet.href = a.meet; meet.classList.remove("hidden"); }
       else meet.classList.add("hidden");
       $("#meet-nota").textContent = a.meet
-        ? (a.modalidad === "pareja" ? "Clase en pareja" + (a.pareja_con ? " con " + a.pareja_con : "") + ": compartís este enlace." : "")
+        ? (a.modalidad === "pareja" ? "Clase en grupo" + (a.pareja_con ? " con " + a.pareja_con : "") + ": compartís este enlace." : "")
         : "El enlace de Meet aparecerá aquí antes de la clase.";
       pintarCalendario(a, prox);
     } else {

@@ -141,18 +141,22 @@
     return d;
   }
   $("#clase-otro").addEventListener("click", function(){ var f = filaNueva(); $("#clase-nuevos").appendChild(f); f.querySelector("input").focus(); });
-  function parejaDe(a){
-    if(!a || a.modalidad !== "pareja") return null;
+  /* Grupo reducido: en pareja_con van los nombres de los compañeros, separados por comas */
+  function nombresDe(x){ return (x.pareja_con || "").split(",").map(function(n){ return n.trim().toLowerCase(); }).filter(Boolean); }
+  function grupoDe(a){
+    if(!a || a.modalidad !== "pareja") return [];
+    var mios = nombresDe(a);
     return D.alumnos.filter(function(b){
       return b.id !== a.id && b.modalidad === "pareja" && b.estado === "Activo" && !b.cierre_motivo &&
-        ((a.pareja_con && b.nombre.toLowerCase() === a.pareja_con.trim().toLowerCase()) || (b.pareja_con && b.pareja_con.trim().toLowerCase() === a.nombre.toLowerCase()));
-    })[0] || null;
+        (mios.indexOf(b.nombre.trim().toLowerCase()) >= 0 || nombresDe(b).indexOf(a.nombre.trim().toLowerCase()) >= 0);
+    });
   }
+  function yLista(l){ return l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " y " + l[l.length - 1]; }
   function pintarClase(){
     var a = elegido();
-    var pj = parejaDe(a);
-    $("#clase-pareja-campo").classList.toggle("hidden", !pj || !proxDe(pj.id));
-    if(pj){ $("#clase-pareja-texto").textContent = "Guardar también para " + pj.nombre + (proxDe(pj.id) ? " (su clase " + proxDe(pj.id).numero + ")" : ""); }
+    var grupo = grupoDe(a).filter(function(b){ return proxDe(b.id); });
+    $("#clase-pareja-campo").classList.toggle("hidden", !grupo.length);
+    if(grupo.length){ $("#clase-pareja-texto").textContent = "Guardar también para el resto del grupo: " + yLista(grupo.map(function(b){ return b.nombre + " (su clase " + proxDe(b.id).numero + ")"; })); }
     $("#clase-nuevos").innerHTML = ""; $("#clase-nuevos").appendChild(filaNueva());
     if(!a){ $("#clase-contexto").textContent = "Da de alta a un alumno para usar este formulario."; $("#clase-errores").innerHTML = ""; return; }
     var p = proxDe(a.id);
@@ -193,10 +197,15 @@
     $("#clase-guardar").disabled = true;
     var r = await sb.rpc("registrar_clase", { p_alumno: a.id, p_visto: visto, p_tarea: tarea, p_proxima: prox ? prox.toISOString() : null, p_errores: errores, p_nuevos: nuevos });
     if(r.error){ $("#clase-guardar").disabled = false; return mostrar("#clase-msg", textoError(r.error), false); }
-    var pj = parejaDe(a), notaPareja = "";
-    if(pj && proxDe(pj.id) && !$("#clase-pareja-campo").classList.contains("hidden") && $("#clase-pareja").checked){
-      var r2 = await sb.rpc("registrar_clase", { p_alumno: pj.id, p_visto: visto, p_tarea: tarea, p_proxima: prox ? prox.toISOString() : null, p_errores: [], p_nuevos: [] });
-      notaPareja = r2.error ? " Ojo: para " + pj.nombre + " no se ha guardado (" + textoError(r2.error) + "). Regístrala aparte." : " También se ha guardado para " + pj.nombre + ".";
+    var notaPareja = "", hechos = [], fallos = [];
+    if(!$("#clase-pareja-campo").classList.contains("hidden") && $("#clase-pareja").checked){
+      var grupo = grupoDe(a).filter(function(b){ return proxDe(b.id); });
+      for(var i = 0; i < grupo.length; i++){
+        var r2 = await sb.rpc("registrar_clase", { p_alumno: grupo[i].id, p_visto: visto, p_tarea: tarea, p_proxima: prox ? prox.toISOString() : null, p_errores: [], p_nuevos: [] });
+        if(r2.error) fallos.push(grupo[i].nombre + " (" + textoError(r2.error) + ")"); else hechos.push(grupo[i].nombre);
+      }
+      if(hechos.length) notaPareja += " También se ha guardado para " + yLista(hechos) + ".";
+      if(fallos.length) notaPareja += " Ojo: no se ha guardado para " + yLista(fallos) + ". Regístrala aparte.";
     }
     $("#clase-guardar").disabled = false;
     var sig = r.data.siguiente;
@@ -384,7 +393,7 @@
     if(!bono && !/^2º?\s*Bach/i.test($("#alta-curso").value)) return mostrar("#alta-msg", "El programa PAU es para 2º de Bachillerato. Para otros cursos, elige el de acompañamiento.", false);
     if(!bono && !$("#alta-comunidad").value) return mostrar("#alta-msg", "Elige su comunidad: hace falta para sus exámenes de la PAU.", false);
     if(bono && !(nClases >= 1 && nClases <= 40)) return mostrar("#alta-msg", "El programa tiene que tener entre 1 y 40 clases.", false);
-    if(modo === "pareja" && !f("#alta-pareja")) return mostrar("#alta-msg", "Escribe el nombre de la pareja.", false);
+    if(modo === "pareja" && !f("#alta-pareja")) return mostrar("#alta-msg", "Escribe los nombres de sus compañeros de grupo.", false);
     if(np === null || no === null) return mostrar("#alta-msg", "Las notas tienen que ser números de 0 a 10, por ejemplo 4,5.", false);
     if(f("#alta-meet") && !esUrl(f("#alta-meet"))) return mostrar("#alta-msg", "El enlace de Meet tiene que empezar por https://", false);
     if(primera && primera <= new Date()) return mostrar("#alta-msg", "La primera clase ya ha pasado.", false);
@@ -414,7 +423,7 @@
       var priv = por(D.alumnos_privado, "alumno_id", a.id)[0] || {};
       var tieneCuenta = D.perfiles.some(function(p){ return p.alumno_id === a.id; });
       var p = proxDe(a.id), id = a.id;
-      var meta = esc(a.email) + ", " + esc(a.curso) + ", " + esc(a.comunidad || "sin comunidad") + ", " + (a.modalidad === "pareja" ? "en pareja" + (a.pareja_con ? " con " + esc(a.pareja_con) : "") : "solo") +
+      var meta = esc(a.email) + ", " + esc(a.curso) + ", " + esc(a.comunidad || "sin comunidad") + ", " + (a.modalidad === "pareja" ? "en grupo" + (a.pareja_con ? " con " + esc(a.pareja_con) : "") : "individual") +
         ". " + hechasDe(id) + " de " + clasesDe(id).length + " clases hechas" + (p ? ", próxima la " + p.numero + (a.proxima ? " el " + esc(fmtFecha(fecha(a.proxima))) : " sin fecha") : "") + ".";
       var acceso = bloqueado(a) ? "cerrado." : !tieneCuenta ? "sin invitación todavía." : "invitación enviada; entra con su correo y su contraseña.";
       var sims = por(D.simulacros, "alumno_id", id).sort(function(x, y){ return x.orden - y.orden; });
@@ -556,7 +565,7 @@
         var r = await sb.from("alumnos").update({ cierre_motivo: acc, cierre_fecha: new Date().toISOString(), estado: "Terminado" }).eq("id", id);
         if(r.error) throw r.error;
         await admin("revocar", id);
-        avisoLista(a.nombre + (acc === "baja" ? " queda de baja" : " termina el programa") + ": acceso cerrado y datos bloqueados." + (a.modalidad === "pareja" ? " Cambia el Meet compartido para su pareja." : ""), true);
+        avisoLista(a.nombre + (acc === "baja" ? " queda de baja" : " termina el programa") + ": acceso cerrado y datos bloqueados." + (a.modalidad === "pareja" ? " Cambia el Meet compartido para el resto del grupo." : ""), true);
       }
       if(acc === "reactivar"){
         var r2 = await sb.from("alumnos").update({ cierre_motivo: null, cierre_fecha: null, estado: "Activo" }).eq("id", id);
