@@ -388,3 +388,4 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
 .task-state.repetir{background:#fff4e0;color:#9a5b00}
 .archived .files{display:flex;flex-wrap:wrap;gap:10px}
 .archived .files img{max-width:160px;margin-top:10px}
+.cal-links{margin-top:14px;font-size:.95rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}.cal-links a{font-weight:600;padding:8px 0;color:var(--navy)}

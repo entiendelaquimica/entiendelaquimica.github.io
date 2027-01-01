@@ -133,6 +133,31 @@
     vista("vista-aula");
   }
 
+  /* ---------- añadir la próxima clase al calendario ---------- */
+  function pintarCalendario(a, prox){
+    var caja = $("#cal-links");
+    if(!a.proxima){ caja.classList.add("hidden"); return; }
+    var ini = new Date(a.proxima), fin = new Date(ini.getTime() + 60 * 60 * 1000);
+    var z = function(d){ return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); };
+    var titulo = "Clase de Química " + prox.numero + ": " + prox.tema;
+    var aula = location.origin + "/aula/";
+    var detalles = (a.meet ? "Videollamada: " + a.meet + "\n" : "") + "Tu aula: " + aula + "\nTrae papel, boli y calculadora.";
+    $("#cal-google").href = "https://calendar.google.com/calendar/render?action=TEMPLATE" +
+      "&text=" + encodeURIComponent(titulo) + "&dates=" + z(ini) + "/" + z(fin) +
+      "&details=" + encodeURIComponent(detalles) + (a.meet ? "&location=" + encodeURIComponent(a.meet) : "");
+    var ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Entiende la Quimica//Aula//ES", "BEGIN:VEVENT",
+      "UID:" + a.id + "-" + prox.numero + "@entiendelaquimica.es", "DTSTAMP:" + z(new Date()),
+      "DTSTART:" + z(ini), "DTEND:" + z(fin), "SUMMARY:" + titulo.replace(/[,;]/g, "\\$&"),
+      "DESCRIPTION:" + detalles.replace(/[,;]/g, "\\$&").replace(/\n/g, "\\n"),
+      (a.meet ? "LOCATION:" + a.meet : ""), "BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Clase de Química", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+    var el = $("#cal-ics");
+    if(el.dataset.url) URL.revokeObjectURL(el.dataset.url);
+    el.dataset.url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+    el.href = el.dataset.url;
+    caja.classList.remove("hidden");
+  }
+
   /* ---------- pintar ---------- */
   function pintar(){
     var a = datos.alumno, clases = datos.clases;
@@ -150,11 +175,13 @@
       $("#meet-nota").textContent = a.meet
         ? (a.modalidad === "pareja" ? "Clase en pareja" + (a.pareja_con ? " con " + a.pareja_con : "") + ": compartís este enlace." : "")
         : "El enlace de Meet aparecerá aquí antes de la clase.";
+      pintarCalendario(a, prox);
     } else {
       $("#prox-titulo").textContent = "Programa terminado";
       $("#prox-cuando").textContent = "Todas tus clases están hechas.";
       $("#prox-desc").textContent = "Tu lista de errores y tus clases quedan aquí para repasar.";
       $("#meet-btn").classList.add("hidden"); $("#meet-nota").textContent = "";
+      $("#cal-links").classList.add("hidden");
     }
     var canc = prox ? datos.cancelaciones.filter(function(c){ return c.numero === prox.numero; }).pop() : null;
     $("#cancelada").classList.toggle("hidden", !canc);

@@ -56,6 +56,7 @@
           <div class="field"><p class="field-label">Errores de hoy</p><div id="clase-nuevos"></div><button class="link-btn" type="button" id="clase-otro">Añadir otro error</button></div>
           <div class="field"><label for="clase-tarea">Tarea para la próxima clase</label><textarea id="clase-tarea" placeholder="Ej.: ejercicios 2, 4 y 6 de redox, con los pasos escritos"></textarea></div>
           <div class="field"><label for="clase-proxima">Próxima clase</label><input type="datetime-local" id="clase-proxima"></div>
+          <div class="field hidden" id="clase-pareja-campo"><label class="check"><input type="checkbox" id="clase-pareja" checked> <span id="clase-pareja-texto"></span></label><p class="hint" style="margin:4px 0 0">Se guarda lo mismo para los dos (qué vimos, tarea y próxima clase). Los errores se apuntan solo al alumno elegido arriba.</p></div>
           <button class="btn btn-navy btn-wide" type="submit" id="clase-guardar">Guardar y generar el resumen</button>
           <p class="msg hidden" id="clase-msg" role="status"></p>
         </form>

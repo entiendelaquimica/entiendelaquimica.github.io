@@ -140,8 +140,18 @@
     return d;
   }
   $("#clase-otro").addEventListener("click", function(){ var f = filaNueva(); $("#clase-nuevos").appendChild(f); f.querySelector("input").focus(); });
+  function parejaDe(a){
+    if(!a || a.modalidad !== "pareja") return null;
+    return D.alumnos.filter(function(b){
+      return b.id !== a.id && b.modalidad === "pareja" && b.estado === "Activo" && !b.cierre_motivo &&
+        ((a.pareja_con && b.nombre.toLowerCase() === a.pareja_con.trim().toLowerCase()) || (b.pareja_con && b.pareja_con.trim().toLowerCase() === a.nombre.toLowerCase()));
+    })[0] || null;
+  }
   function pintarClase(){
     var a = elegido();
+    var pj = parejaDe(a);
+    $("#clase-pareja-campo").classList.toggle("hidden", !pj || !proxDe(pj.id));
+    if(pj){ $("#clase-pareja-texto").textContent = "Guardar también para " + pj.nombre + (proxDe(pj.id) ? " (su clase " + proxDe(pj.id).numero + ")" : ""); }
     $("#clase-nuevos").innerHTML = ""; $("#clase-nuevos").appendChild(filaNueva());
     if(!a){ $("#clase-contexto").textContent = "Da de alta a un alumno para usar este formulario."; $("#clase-errores").innerHTML = ""; return; }
     var p = proxDe(a.id);
@@ -181,8 +191,13 @@
     var tarea = $("#clase-tarea").value.trim();
     $("#clase-guardar").disabled = true;
     var r = await sb.rpc("registrar_clase", { p_alumno: a.id, p_visto: visto, p_tarea: tarea, p_proxima: prox ? prox.toISOString() : null, p_errores: errores, p_nuevos: nuevos });
+    if(r.error){ $("#clase-guardar").disabled = false; return mostrar("#clase-msg", textoError(r.error), false); }
+    var pj = parejaDe(a), notaPareja = "";
+    if(pj && proxDe(pj.id) && !$("#clase-pareja-campo").classList.contains("hidden") && $("#clase-pareja").checked){
+      var r2 = await sb.rpc("registrar_clase", { p_alumno: pj.id, p_visto: visto, p_tarea: tarea, p_proxima: prox ? prox.toISOString() : null, p_errores: [], p_nuevos: [] });
+      notaPareja = r2.error ? " Ojo: para " + pj.nombre + " no se ha guardado (" + textoError(r2.error) + "). Regístrala aparte." : " También se ha guardado para " + pj.nombre + ".";
+    }
     $("#clase-guardar").disabled = false;
-    if(r.error) return mostrar("#clase-msg", textoError(r.error), false);
     var sig = r.data.siguiente;
     var sigClase = sig ? clasesDe(a.id).filter(function(c){ return c.numero === sig; })[0] : null;
     var dominados = errores.filter(function(e){ return e.dominado; }).map(function(e){ return por(D.errores, "id", e.id)[0].texto; });
@@ -198,7 +213,7 @@
     $("#resumen").value = l.join("\n");
     $("#resumen-caja").classList.remove("hidden"); $("#resumen-nota").textContent = "";
     $("#clase-visto").value = ""; $("#clase-tarea").value = "";
-    mostrar("#clase-msg", "Guardado. Su aula ya muestra la clase " + (sig || "") + (sig ? " como próxima." : "programa terminado."), true);
+    mostrar("#clase-msg", "Guardado. Su aula ya muestra la clase " + (sig || "") + (sig ? " como próxima." : "programa terminado.") + notaPareja, true);
     await cargar();
     $("#resumen-caja").scrollIntoView({ behavior: "smooth", block: "start" });
   });
