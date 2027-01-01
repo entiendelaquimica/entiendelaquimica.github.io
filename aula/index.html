@@ -114,16 +114,14 @@
         <h2>Tu tarea</h2>
         <p class="lede" id="tarea-texto"></p>
         <span class="task-state" id="tarea-estado"></span>
-        <figure class="task-photo hidden" id="tarea-foto"><img id="tarea-img" alt="Foto de la tarea entregada"><figcaption id="tarea-nombre"></figcaption></figure>
-        <div class="pdf-file hidden" id="tarea-pdf"></div>
         <div class="teacher-comment hidden" id="tarea-comentario"><p class="who">Comentario de David</p><p id="tarea-comentario-texto"></p></div>
+        <ul class="task-files" id="tarea-archivos"></ul>
         <div class="task-actions">
           <button class="btn btn-navy hidden" type="button" id="tarea-subir">Subir foto o PDF de la tarea</button>
-          <button class="link-btn hidden" type="button" id="tarea-quitar">Quitar el archivo</button>
         </div>
-        <input type="file" id="tarea-archivo" class="hidden" accept="image/*,application/pdf,.pdf">
+        <input type="file" id="tarea-archivo" class="hidden" accept="image/*,application/pdf,.pdf" multiple>
         <p class="msg hidden" id="tarea-msg" role="alert"></p>
-        <p class="note hidden" id="tarea-ayuda">Foto del cuaderno o PDF si trabajas en tablet, con los pasos escritos. Máximo 10 MB.</p>
+        <p class="note hidden" id="tarea-ayuda">Puedes subir hasta 5 archivos: una foto por hoja del cuaderno, o un PDF si trabajas en tablet. Que se vean los pasos. Máximo 10 MB cada uno.</p>
       </div>
     </section>
 

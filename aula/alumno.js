@@ -116,15 +116,17 @@
     var res = await Promise.all([
       sb.from("clases").select("*").eq("alumno_id", id).order("numero"),
       sb.from("tareas").select("*").eq("alumno_id", id),
+      sb.from("tarea_archivos").select("*").eq("alumno_id", id).order("creado"),
       sb.from("errores").select("*").eq("alumno_id", id).order("creado"),
       sb.from("simulacros").select("*").eq("alumno_id", id).order("orden"),
       sb.from("cancelaciones").select("*").eq("alumno_id", id).order("creado"),
       sb.from("ajustes").select("valor").eq("clave", "libro_url").maybeSingle()
     ]);
+    var archivos = res.splice(2, 1)[0].data || [];
     var u = await sb.auth.getUser();
     datos = {
       alumno: a.data, clases: res[0].data || [], tareas: res[1].data || [], errores: res[2].data || [],
-      simulacros: res[3].data || [], cancelaciones: res[4].data || [], libro: res[5].data ? res[5].data.valor : "",
+      simulacros: res[3].data || [], cancelaciones: res[4].data || [], libro: res[5].data ? res[5].data.valor : "", archivos: archivos,
       email: u.data && u.data.user ? u.data.user.email : a.data.email
     };
     pintar();
@@ -173,11 +175,15 @@
 
   function tareaActual(){ return datos.tareas.filter(function(t){ return t.archivada_en == null; })[0] || null; }
 
+  function archivosDe(t){ return t ? datos.archivos.filter(function(x){ return x.tarea_id === t.id; }) : []; }
+  function htmlUnArchivo(x){
+    return x.tipo === "pdf"
+      ? '<a class="pdf-link" data-ruta="' + esc(x.path) + '" target="_blank" rel="noopener noreferrer">Abrir el PDF</a><p class="file">' + esc(x.nombre || "") + '</p>'
+      : '<img data-ruta="' + esc(x.path) + '" alt="Hoja de la tarea"><p class="file">' + esc(x.nombre || "") + '</p>';
+  }
   function htmlArchivo(t){
-    if(!t.archivo_path) return "";
-    return t.archivo_tipo === "pdf"
-      ? '<p><a class="pdf-link" data-ruta="' + esc(t.archivo_path) + '" target="_blank" rel="noopener noreferrer">Abrir el PDF entregado</a></p><p class="file">' + esc(t.archivo_nombre) + '</p>'
-      : '<img data-ruta="' + esc(t.archivo_path) + '" alt="Foto de la tarea"><p class="file">' + esc(t.archivo_nombre) + '</p>';
+    var xs = archivosDe(t); if(!xs.length) return "";
+    return '<div class="files">' + xs.map(function(x){ return '<div>' + htmlUnArchivo(x) + '</div>'; }).join("") + '</div>';
   }
   /* los archivos son privados: se abren con enlaces que caducan en 15 minutos */
   function resolverArchivos(raiz){
@@ -196,24 +202,20 @@
     var st = $("#tarea-estado");
     if(!hay){ st.textContent = "Sin tarea"; st.className = "task-state ok"; }
     else if(t.estado === "corregida"){ st.textContent = "Corregida"; st.className = "task-state ok"; }
+    else if(t.estado === "repetir"){ st.textContent = "Revísala y vuelve a entregarla"; st.className = "task-state repetir"; }
     else if(t.estado === "entregada"){ st.textContent = "Entregada, pendiente de corrección"; st.className = "task-state ok"; }
     else { st.textContent = "Sin entregar"; st.className = "task-state"; }
-    var esPdf = t && t.archivo_tipo === "pdf";
-    $("#tarea-foto").classList.toggle("hidden", !(t && t.archivo_path && !esPdf));
-    $("#tarea-pdf").classList.toggle("hidden", !(t && t.archivo_path && esPdf));
-    if(t && t.archivo_path && !esPdf){
-      $("#tarea-img").removeAttribute("src");
-      $("#tarea-nombre").textContent = t.archivo_nombre || "";
-      enlaceArchivo(t.archivo_path).then(function(u){ if(u) $("#tarea-img").src = u; });
-    }
-    if(t && t.archivo_path && esPdf){ $("#tarea-pdf").innerHTML = "<p><b>PDF entregado.</b></p>" + htmlArchivo(t); resolverArchivos($("#tarea-pdf")); }
+    var xs = archivosDe(t), puede = hay && t.estado !== "corregida";
+    $("#tarea-archivos").innerHTML = xs.map(function(x){
+      return '<li>' + htmlUnArchivo(x) + (puede ? '<button class="link-btn" type="button" data-quitar="' + esc(x.id) + '">Quitar</button>' : '') + '</li>';
+    }).join("");
+    resolverArchivos($("#tarea-archivos"));
     $("#tarea-comentario").classList.toggle("hidden", !(t && t.comentario));
     if(t && t.comentario) $("#tarea-comentario-texto").textContent = t.comentario;
-    var puede = hay && t.estado !== "corregida";
-    $("#tarea-subir").classList.toggle("hidden", !puede);
-    $("#tarea-subir").textContent = t && t.archivo_path ? "Cambiar el archivo" : "Subir foto o PDF de la tarea";
+    var caben = puede && xs.length < 5;
+    $("#tarea-subir").classList.toggle("hidden", !caben);
+    $("#tarea-subir").textContent = xs.length ? "Añadir otra hoja" : "Subir foto o PDF de la tarea";
     $("#tarea-ayuda").classList.toggle("hidden", !puede);
-    $("#tarea-quitar").classList.toggle("hidden", !(puede && t.archivo_path));
   }
 
   function pintarErrores(){
@@ -289,7 +291,7 @@
     $("#clases").innerHTML = datos.clases.map(function(c){
       var estado = c.estado === "done" ? "Hecha" : c.estado === "next" ? "Próxima" : "Pendiente";
       var t = arch[c.numero], extra = "";
-      if(t && (t.texto || t.archivo_path)){
+      if(t && (t.texto || archivosDe(t).length)){
         extra = '<div class="archived"><p class="archived-title">Tarea de esta clase</p>' + (t.texto ? '<p class="s">' + esc(t.texto) + '</p>' : '') +
           htmlArchivo(t) + (t.comentario ? '<p class="comment"><b>Comentario de David:</b> ' + esc(t.comentario) + '</p>' : (t.estado === "entregada" ? '<p class="comment">Entregada, pendiente de corrección.</p>' : '')) + '</div>';
       }
@@ -318,42 +320,57 @@
     });
   }
 
-  $("#tarea-archivo").addEventListener("change", async function(){
-    var f = this.files && this.files[0]; this.value = "";
-    if(!f || !datos) return;
+  async function subirUno(f){
     var esPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
     var esImagen = /^image\//.test(f.type);
-    if(!esPdf && !esImagen) return mostrar("#tarea-msg", "Sube una foto (JPG o PNG) o un PDF. No se ha entregado nada.", false);
-    var anterior = tareaActual() && tareaActual().archivo_path;
-    mostrar("#tarea-msg", "Subiendo…", true);
+    if(!esPdf && !esImagen) throw new Error(f.name + ": sube fotos (JPG o PNG) o PDF.");
     var cuerpo = f, ext = "pdf", tipo = "application/pdf";
     if(esImagen){
       try { cuerpo = await reducirFoto(f); ext = "jpg"; tipo = "image/jpeg"; }
-      catch(e){ return mostrar("#tarea-msg", "No he podido leer esa foto. Prueba con otra o hazla en JPG.", false); }
+      catch(e){ throw new Error(f.name + ": no he podido leer esa foto. Prueba con otra o hazla en JPG."); }
     }
-    if(cuerpo.size > MAX) return mostrar("#tarea-msg", "El archivo pesa más de 10 MB. Comprime el PDF y vuelve a intentarlo.", false);
+    if(cuerpo.size > MAX) throw new Error(f.name + " pesa más de 10 MB. Comprímelo y vuelve a intentarlo.");
     var ruta = datos.alumno.id + "/" + crypto.randomUUID() + "." + ext;
     var up = await sb.storage.from("tareas").upload(ruta, cuerpo, { contentType: tipo, upsert: false });
-    if(up.error) return mostrar("#tarea-msg", textoError(up.error), false);
+    if(up.error) throw new Error(textoError(up.error));
     var nombre = esImagen ? f.name.replace(/\.[^.]+$/, "") + ".jpg" : f.name;
-    var rpc = await sb.rpc("entregar_tarea", { p_path: ruta, p_nombre: nombre, p_tipo: esPdf ? "pdf" : "imagen" });
-    if(rpc.error){ await sb.storage.from("tareas").remove([ruta]); return mostrar("#tarea-msg", textoError(rpc.error), false); }
-    if(anterior) await sb.storage.from("tareas").remove([anterior]);
-    mostrar("#tarea-msg", "Entregada. David la verá en su panel.", true);
+    var rpc = await sb.rpc("entregar_archivo", { p_path: ruta, p_nombre: nombre, p_tipo: esPdf ? "pdf" : "imagen" });
+    if(rpc.error){ await sb.storage.from("tareas").remove([ruta]); throw new Error(textoError(rpc.error)); }
+  }
+
+  $("#tarea-archivo").addEventListener("change", async function(){
+    var fs = Array.prototype.slice.call(this.files || []); this.value = "";
+    if(!fs.length || !datos) return;
+    var hueco = 5 - archivosDe(tareaActual()).length;
+    if(fs.length > hueco){ mostrar("#tarea-msg", "Caben " + hueco + " archivo" + (hueco === 1 ? "" : "s") + " más. Sube solo " + (hueco === 1 ? "uno" : hueco) + " o quita alguno.", false); return; }
+    $("#tarea-subir").disabled = true;
+    var ok = 0, fallo = "";
+    for(var k = 0; k < fs.length; k++){
+      mostrar("#tarea-msg", "Subiendo " + (k + 1) + " de " + fs.length + "…", true);
+      try { await subirUno(fs[k]); ok++; } catch(e){ fallo = e.message; break; }
+    }
+    $("#tarea-subir").disabled = false;
     await recargarTareas();
+    if(fallo) return mostrar("#tarea-msg", (ok ? "Se han subido " + ok + ". " : "") + fallo, false);
+    mostrar("#tarea-msg", "Entregada. David la verá en su panel. Si te falta alguna hoja, puedes añadirla.", true);
   });
 
-  $("#tarea-quitar").addEventListener("click", async function(){
-    var r = await sb.rpc("quitar_entrega");
-    if(r.error) return mostrar("#tarea-msg", textoError(r.error), false);
+  $("#tarea-archivos").addEventListener("click", async function(ev){
+    var b = ev.target.closest && ev.target.closest("[data-quitar]"); if(!b) return;
+    b.disabled = true;
+    var r = await sb.rpc("quitar_archivo", { p_id: b.getAttribute("data-quitar") });
+    if(r.error){ b.disabled = false; return mostrar("#tarea-msg", textoError(r.error), false); }
     if(r.data) await sb.storage.from("tareas").remove([r.data]);
     mostrar("#tarea-msg", "Archivo quitado.", true);
     await recargarTareas();
   });
 
   async function recargarTareas(){
-    var t = await sb.from("tareas").select("*").eq("alumno_id", datos.alumno.id);
-    datos.tareas = t.data || [];
+    var r = await Promise.all([
+      sb.from("tareas").select("*").eq("alumno_id", datos.alumno.id),
+      sb.from("tarea_archivos").select("*").eq("alumno_id", datos.alumno.id).order("creado")
+    ]);
+    datos.tareas = r[0].data || []; datos.archivos = r[1].data || [];
     pintarTarea(); pintarClases();
   }
 

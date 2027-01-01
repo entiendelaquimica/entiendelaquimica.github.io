@@ -48,7 +48,7 @@
 
   /* ---------- datos ---------- */
   async function cargar(){
-    var t = ["alumnos","alumnos_privado","perfiles","clases","tareas","errores","simulacros","cancelaciones","registro_eliminaciones","pagos"];
+    var t = ["alumnos","alumnos_privado","perfiles","clases","tareas","tarea_archivos","errores","simulacros","cancelaciones","registro_eliminaciones","pagos"];
     var r = await Promise.all(t.map(function(n){ return sb.from(n).select("*"); }).concat([sb.from("ajustes").select("*")]));
     D = {};
     t.forEach(function(n, i){ D[n] = r[i].data || []; });
@@ -65,24 +65,40 @@
     var cont = $("#corregir");
     var borr = {};
     cont.querySelectorAll("textarea[data-tarea]").forEach(function(t){ borr[t.getAttribute("data-tarea")] = t.value; });
-    var lista = D.tareas.filter(function(t){ var a = alumno(t.alumno_id); return t.estado === "entregada" && t.archivo_path && a && !bloqueado(a); });
+    var arch = function(t){ return D.tarea_archivos.filter(function(x){ return x.tarea_id === t.id; }).sort(function(x, y){ return x.creado < y.creado ? -1 : 1; }); };
+    var lista = D.tareas.filter(function(t){ var a = alumno(t.alumno_id); return t.estado === "entregada" && arch(t).length && a && !bloqueado(a); });
     if(!lista.length){ cont.innerHTML = '<p class="empty-note">No hay tareas esperando corrección.</p>'; return; }
     cont.innerHTML = lista.map(function(t){
       var a = alumno(t.alumno_id);
       var titulo = t.archivada_en != null ? "Tarea guardada con la clase " + t.archivada_en : (t.para_clase ? "Tarea para la clase " + t.para_clase : "Tarea");
       return '<article class="correction"><p class="who">' + esc(a.nombre) + '</p><p class="what">' + esc(titulo) + (t.texto ? ": " + esc(t.texto) : "") + '</p>' +
-        (t.archivo_tipo === "pdf"
-          ? '<p><a class="pdf-link" data-ruta="' + esc(t.archivo_path) + '" target="_blank" rel="noopener noreferrer">Abrir el PDF</a></p>'
-          : '<a data-ruta="' + esc(t.archivo_path) + '" target="_blank" rel="noopener noreferrer"><img data-ruta="' + esc(t.archivo_path) + '" alt="Tarea de ' + esc(a.nombre) + '"></a>') +
-        '<p class="file">' + esc(t.archivo_nombre || "") + '</p>' +
+        '<div class="task-files">' + arch(t).map(function(x, k){
+          return '<div>' + (x.tipo === "pdf"
+            ? '<a class="pdf-link" data-ruta="' + esc(x.path) + '" target="_blank" rel="noopener noreferrer">Abrir el PDF</a>'
+            : '<a data-ruta="' + esc(x.path) + '" target="_blank" rel="noopener noreferrer"><img data-ruta="' + esc(x.path) + '" alt="Hoja ' + (k + 1) + ' de ' + esc(a.nombre) + '"></a>') +
+            '<p class="file">' + esc(x.nombre || "") + '</p></div>';
+        }).join("") + '</div>' +
         '<div class="field"><label for="c-' + t.id + '">Comentario para ' + esc(a.nombre) + '</label><textarea id="c-' + t.id + '" data-tarea="' + t.id + '" placeholder="Ej.: el planteamiento está bien, revisa el signo en el paso 3">' + esc(borr[t.id] || "") + '</textarea></div>' +
-        '<button class="btn btn-red" type="button" data-corregir="' + t.id + '">Corregida</button><p class="msg hidden" id="cm-' + t.id + '"></p></article>';
+        '<div class="summary-actions"><button class="btn btn-red" type="button" data-corregir="' + t.id + '">Corregida</button>' +
+        '<button class="btn btn-plain" type="button" data-repetir="' + t.id + '">Pedir que la repita</button></div><p class="msg hidden" id="cm-' + t.id + '"></p></article>';
     }).join("");
     cont.querySelectorAll("[data-ruta]").forEach(function(el){
       enlaceArchivo(el.getAttribute("data-ruta")).then(function(u){ if(!u) return; if(el.tagName === "IMG") el.src = u; else el.href = u; });
     });
   }
   $("#corregir").addEventListener("click", async function(ev){
+    var rb = ev.target.closest && ev.target.closest("[data-repetir]");
+    if(rb){
+      var rid = rb.getAttribute("data-repetir"), rcom = $("#c-" + rid).value.trim();
+      if(!rcom) return mostrar("#cm-" + rid, "Escribe qué tiene que revisar para que sepa qué repetir.", false);
+      rb.disabled = true;
+      var rr = await sb.rpc("pedir_repetir", { p_tarea: rid, p_comentario: rcom });
+      if(rr.error){ rb.disabled = false; return mostrar("#cm-" + rid, textoError(rr.error), false); }
+      var ravi = "";
+      try { var rv = await sb.functions.invoke("avisos", { body: { accion: "repetir", tarea_id: rid } }); ravi = rv.data && rv.data.enviado ? " Le ha llegado un correo avisándole." : ""; } catch(e){}
+      await cargar();
+      return avisoCorreccion("Tarea devuelta para que la repita." + ravi);
+    }
     var b = ev.target.closest && ev.target.closest("[data-corregir]"); if(!b) return;
     var id = b.getAttribute("data-corregir"), com = $("#c-" + id).value.trim();
     if(!com) return mostrar("#cm-" + id, "Escribe un comentario para que sepa qué mirar.", false);
@@ -392,6 +408,8 @@
       }
       return '<li>' + cabecera + '<span class="meta">' + meta + '</span>' +
         '<span class="meta">Contacto de la familia: ' + esc(priv.contacto_familia || "sin apuntar") + '</span>' +
+        (function(){ var ta = D.tareas.filter(function(x){ return x.alumno_id === id && x.archivada_en == null && x.estado === "corregida"; })[0];
+          return ta ? '<span class="meta">Su tarea actual ya está corregida. <button class="link-btn" type="button" data-accion="reabrir" data-tarea="' + ta.id + '" data-id="' + id + '">Reabrirla para que la repita</button></span>' : ''; })() +
         '<span class="meta">Acceso: ' + acceso + (a.estado === "Activo" ? ' <button class="link-btn" type="button" data-accion="invitar" data-id="' + id + '">' + (tieneCuenta ? "Reenviar la invitación" : "Enviar la invitación") + '</button>' : '') + '</span>' +
         '<span class="student-controls"><label for="est-' + id + '">Estado</label><select id="est-' + id + '" data-campo="estado" data-id="' + id + '">' +
           ["Interesado","Activo","En pausa","Terminado"].map(function(e){ return "<option" + (e === a.estado ? " selected" : "") + ">" + e + "</option>"; }).join("") + '</select>' +
@@ -498,6 +516,13 @@
     b.disabled = true;
     try {
       if(acc === "invitar"){ await admin("invitar", id); avisoLista("Invitación enviada a " + a.email + ".", true); }
+      if(acc === "reabrir"){
+        var tid = b.getAttribute("data-tarea"), tt = D.tareas.filter(function(x){ return x.id === tid; })[0];
+        var rr2 = await sb.rpc("pedir_repetir", { p_tarea: tid, p_comentario: (tt && tt.comentario) || "Revisa la tarea y vuelve a entregarla." });
+        if(rr2.error) throw new Error(textoError(rr2.error));
+        try { await sb.functions.invoke("avisos", { body: { accion: "repetir", tarea_id: tid } }); } catch(e){}
+        avisoLista("Tarea de " + a.nombre + " reabierta: ya puede volver a entregarla.", true);
+      }
       if(acc === "baja" || acc === "fin"){
         var r = await sb.from("alumnos").update({ cierre_motivo: acc, cierre_fecha: new Date().toISOString(), estado: "Terminado" }).eq("id", id);
         if(r.error) throw r.error;
