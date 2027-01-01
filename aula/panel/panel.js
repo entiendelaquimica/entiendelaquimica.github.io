@@ -365,6 +365,7 @@
     r.addEventListener("change", function(){ $("#alta-pareja-campo").classList.toggle("hidden", this.value !== "pareja"); });
   });
   (function(){ var d = new Date(Date.now() + 864e5); d.setHours(17, 30, 0, 0); $("#alta-primera").value = aInput(d); })();
+  $("#alta-tipo").addEventListener("change", function(){ $("#alta-n-campo").classList.toggle("hidden", this.value !== "bono"); });
   $("#form-alta").addEventListener("submit", async function(ev){
     ev.preventDefault();
     var f = function(s){ return $(s).value.trim(); };
@@ -373,7 +374,9 @@
     if(!f("#alta-nombre")) return mostrar("#alta-msg", "Escribe el nombre.", false);
     if(!EMAIL_RE.test(email)) return mostrar("#alta-msg", "Escribe un correo válido.", false);
     if(D.alumnos.some(function(a){ return a.email === email; })) return mostrar("#alta-msg", "Ese correo ya tiene un aula.", false);
-    if(!$("#alta-comunidad").value) return mostrar("#alta-msg", "Elige su comunidad.", false);
+    var bono = $("#alta-tipo").value === "bono", nClases = parseInt($("#alta-n").value, 10);
+    if(!bono && !$("#alta-comunidad").value) return mostrar("#alta-msg", "Elige su comunidad: hace falta para sus exámenes de la PAU.", false);
+    if(bono && !(nClases >= 1 && nClases <= 40)) return mostrar("#alta-msg", "El bono tiene que tener entre 1 y 40 clases.", false);
     if(modo === "pareja" && !f("#alta-pareja")) return mostrar("#alta-msg", "Escribe el nombre de la pareja.", false);
     if(np === null || no === null) return mostrar("#alta-msg", "Las notas tienen que ser números de 0 a 10, por ejemplo 4,5.", false);
     if(f("#alta-meet") && !esUrl(f("#alta-meet"))) return mostrar("#alta-msg", "El enlace de Meet tiene que empezar por https://", false);
@@ -382,14 +385,15 @@
     var r = await sb.rpc("alta_alumno", { p: {
       nombre: f("#alta-nombre"), email: email, estado: $("#alta-estado").value, curso: $("#alta-curso").value, comunidad: $("#alta-comunidad").value,
       modalidad: modo, pareja_con: modo === "pareja" ? f("#alta-pareja") : "", meet: f("#alta-meet"), contacto_familia: f("#alta-familia"),
-      nota_partida: np, nota_objetivo: no, proxima: primera ? primera.toISOString() : "" } });
+      nota_partida: np, nota_objetivo: no, proxima: primera ? primera.toISOString() : "",
+      tipo: bono ? "bono" : "pau", n_clases: bono ? String(nClases) : "" } });
     if(r.error){ $("#alta-btn").disabled = false; return mostrar("#alta-msg", textoError(r.error), false); }
     var texto = f("#alta-nombre") + " dado de alta como " + $("#alta-estado").value + ".";
     if($("#alta-estado").value === "Activo"){
       try { await admin("invitar", r.data); texto += " Le ha llegado la invitación a " + email + "."; }
       catch(e){ texto += " Pero la invitación no se ha podido enviar (" + e.message + "): reenvíala desde su ficha."; }
     }
-    $("#form-alta").reset(); $("#alta-pareja-campo").classList.add("hidden");
+    $("#form-alta").reset(); $("#alta-pareja-campo").classList.add("hidden"); $("#alta-n-campo").classList.add("hidden");
     $("#alta-btn").disabled = false;
     mostrar("#alta-msg", texto, true);
     await cargar();
@@ -460,7 +464,7 @@
           (p.estado === "Pagado" ? '<b style="color:var(--green)">Pagado</b>' : '<b style="color:var(--red)">Pendiente</b> <button class="link-btn" type="button" data-accion="cobrado" data-pago="' + p.id + '" data-id="' + a.id + '">Marcar como pagado</button>') + '</li>';
       }).join("") + '</ul>' : '') +
       '<div class="sim-edit" data-nuevo-pago="' + a.id + '">' +
-        '<input type="text" class="pg-concepto" placeholder="Concepto" value="Programa de 10 clases" style="flex:1 1 180px" aria-label="Concepto del cobro">' +
+        '<input type="text" class="pg-concepto" placeholder="Concepto" value="' + (por(D.simulacros, "alumno_id", a.id).length ? "Programa de 10 clases" : "Bono de " + clasesDe(a.id).length + " clases") + '" style="flex:1 1 180px" aria-label="Concepto del cobro">' +
         '<input type="text" class="pg-importe" inputmode="decimal" placeholder="Importe" style="width:90px" aria-label="Importe en euros">' +
         '<input type="date" class="pg-fecha" value="' + hoy + '" aria-label="Fecha del cobro">' +
         '<select class="pg-metodo" aria-label="Método"><option>Bizum</option><option>Transferencia</option></select>' +

@@ -260,6 +260,8 @@
   }
 
   function pintarSimulacros(){
+    var banda = $("#simulacros").closest("section");
+    if(banda) banda.classList.toggle("hidden", !datos.simulacros.length);
     var a = datos.alumno, p = a.nota_partida || "", o = a.nota_objetivo || "";
     $("#objetivo").innerHTML = (p || o)
       ? '<div class="goal-nums">' + (p ? '<span><span class="k">Nota de partida</span><span class="v">' + esc(p) + '</span></span>' : '') +
@@ -293,11 +295,11 @@
   function pintarMaterial(){
     var a = datos.alumno, items = [];
     items.push('<li><span class="t">El libro «30 días, 30 errores»</span>' + (datos.libro ? '' : '<span class="estado-material">Pendiente</span>') +
-      '<span class="s">Tu copia, incluida en el programa, para repasar el día que toque según tus errores en rojo.</span>' +
+      '<span class="s">Tu copia, incluida en tus clases, para repasar el día que toque según tus errores en rojo.</span>' +
       (datos.libro === "archivo" ? '<button type="button" class="link-btn" id="abrir-libro">Abrir el libro</button>'
        : datos.libro ? '<a href="' + esc(datos.libro) + '" target="_blank" rel="noopener noreferrer">Abrir el libro</a>'
                    : '<span class="s">David la dejará aquí muy pronto. No tienes que comprarlo.</span>') + '</li>');
-    var pau = a.comunidad ? MATERIAL_PAU[a.comunidad] : null;
+    var pau = a.comunidad && /^2/.test(a.curso || "2") ? MATERIAL_PAU[a.comunidad] : null;
     if(pau){
       items.push('<li><span class="t">Exámenes PAU de ' + esc(a.comunidad) + ', con criterios</span>' +
         '<span class="s">Sitio oficial: ' + esc(pau.organismo) + '.</span>' +
