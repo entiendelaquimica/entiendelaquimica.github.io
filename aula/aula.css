@@ -377,3 +377,4 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
 .guion[open] summary{border-bottom:1px solid var(--line,#d9dde6);margin-bottom:10px}
 .guion textarea{width:100%;min-height:260px;font:inherit;line-height:1.5;padding:10px;border:1px solid var(--line,#d9dde6);border-radius:8px;resize:vertical}
 .guion .summary-actions{margin:10px 0 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.student-controls.avisos{display:flex;flex-wrap:wrap;gap:6px 18px}.student-controls.avisos label{display:flex;align-items:center;gap:8px;font-weight:400;min-height:44px}.student-controls.avisos input{width:20px;height:20px}

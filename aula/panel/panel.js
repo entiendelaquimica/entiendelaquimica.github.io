@@ -89,8 +89,15 @@
     b.disabled = true;
     var r = await sb.from("tareas").update({ comentario: com, estado: "corregida", actualizado: new Date().toISOString() }).eq("id", id);
     if(r.error){ b.disabled = false; return mostrar("#cm-" + id, textoError(r.error), false); }
+    var aviso = "";
+    try {
+      var av = await sb.functions.invoke("avisos", { body: { accion: "corregida", tarea_id: id } });
+      aviso = av.data && av.data.enviado ? " Le ha llegado un correo avisándole." : "";
+    } catch(e){ aviso = " (No se ha podido mandar el correo de aviso.)"; }
     await cargar();
+    avisoCorreccion("Tarea corregida." + aviso);
   });
+  function avisoCorreccion(t){ var c = $("#corregir"); if(!c) return; var p = document.createElement("p"); p.className = "msg ok"; p.textContent = t; c.prepend(p); setTimeout(function(){ p.remove(); }, 6000); }
 
   /* ---------- selectores de alumno ---------- */
   function pintarSelectores(){
@@ -393,6 +400,8 @@
         '<span class="student-controls"><label for="np-' + id + '">Nota de partida</label><input type="text" id="np-' + id + '" data-campo="nota_partida" data-id="' + id + '" value="' + esc(a.nota_partida || "") + '" inputmode="decimal">' +
         '<label for="no-' + id + '">Objetivo</label><input type="text" id="no-' + id + '" data-campo="nota_objetivo" data-id="' + id + '" value="' + esc(a.nota_objetivo || "") + '" inputmode="decimal"></span>' +
         '<span class="student-controls"><label for="mt-' + id + '">Meet</label><input type="url" id="mt-' + id + '" data-campo="meet" data-id="' + id + '" value="' + esc(a.meet || "") + '" placeholder="https://meet.google.com/..."></span>' +
+        '<span class="student-controls avisos"><label><input type="checkbox" data-campo="recordatorio_clase" data-id="' + id + '"' + (a.recordatorio_clase !== false ? " checked" : "") + '> Correo la víspera de cada clase</label>' +
+        '<label><input type="checkbox" data-campo="recordatorio_correccion" data-id="' + id + '"' + (a.recordatorio_correccion !== false ? " checked" : "") + '> Correo al corregir una tarea</label></span>' +
         '<div style="margin-top:10px"><span class="field-label">Simulacros</span>' + sims.map(function(s){
           return '<div class="sim-edit"><span class="nombre">' + esc(s.nombre) + '</span>' +
             '<input type="text" data-sim="' + s.id + '" data-sc="nota" value="' + esc(s.nota || "") + '" placeholder="Nota" style="width:80px" aria-label="Nota de ' + esc(s.nombre) + '">' +
@@ -446,7 +455,8 @@
     }
     var id = el.getAttribute("data-id"), c = el.getAttribute("data-campo"); if(!id || !c) return;
     var a = alumno(id), val = el.value.trim(), upd = {};
-    if(c === "nota_partida" || c === "nota_objetivo"){ val = notaValida(val); if(val === null) return avisoLista("La nota tiene que ser un número de 0 a 10.", false); upd[c] = val || null; }
+    if(el.type === "checkbox") upd[c] = el.checked;
+    else if(c === "nota_partida" || c === "nota_objetivo"){ val = notaValida(val); if(val === null) return avisoLista("La nota tiene que ser un número de 0 a 10.", false); upd[c] = val || null; }
     else if(c === "meet"){ if(val && !esUrl(val)) return avisoLista("El enlace de Meet tiene que empezar por https://", false); upd.meet = val || null; }
     else upd[c] = val;
     var r = await sb.from("alumnos").update(upd).eq("id", id);
