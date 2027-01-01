@@ -205,7 +205,7 @@
         if(r2.error) fallos.push(grupo[i].nombre + " (" + textoError(r2.error) + ")"); else hechos.push(grupo[i].nombre);
       }
       if(hechos.length) notaPareja += " También se ha guardado para " + yLista(hechos) + ".";
-      if(fallos.length) notaPareja += " Ojo: no se ha guardado para " + yLista(fallos) + ". Regístrala aparte.";
+      if(fallos.length) notaPareja += " Atención: no se ha guardado para " + yLista(fallos) + ". Regístrala aparte.";
     }
     $("#clase-guardar").disabled = false;
     var sig = r.data.siguiente;
